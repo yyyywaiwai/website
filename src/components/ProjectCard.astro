@@ -1,38 +1,68 @@
 ---
 import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
-import { outlineButton } from './ui/button';
-import { Card } from './ui/card';
+import SFSymbol from './SFSymbol.astro';
 
 interface Props {
   title: string;
   description: string;
   image: ImageMetadata;
+  icon?: ImageMetadata;
   siteUrl: string;
   sourceUrl?: string;
   guideUrl?: string;
-  siteLabel?: string;
+  siteLabel: string;
   tags: string[];
-  featured?: boolean;
+  kind: string;
   index: number;
 }
-const { title, description, image, siteUrl, sourceUrl, guideUrl, siteLabel = 'サイトを見る', tags, featured = false, index } = Astro.props;
+const { title, description, image, icon = image, siteUrl, sourceUrl, guideUrl, siteLabel, tags, kind, index } = Astro.props;
+const titleParts = title.split(/(?<=[a-z])(?=[A-Z])/);
+const showsIcon = icon === image && image.width === image.height;
+const files = [
+  { name: '概要.txt', url: '', kind: 'テキスト書類' },
+  { name: (showsIcon ? 'アイコン.' : '画面.') + image.format, url: '', kind: '画像' },
+  ...[
+    { name: siteLabel.replace(/(?:で|を)見る$/, '') + '.webloc', url: siteUrl },
+    { name: '使い方.webloc', url: guideUrl },
+    { name: 'ソースコード.webloc', url: sourceUrl },
+  ].filter(file => file.url).map(file => ({ ...file, kind: 'Webリンク' })),
+];
 ---
 
-<article class:list={['project', { featured }]} aria-labelledby={`project-${index}`}>
-  <Card className="project-card">
-    <a class="project-media" href={siteUrl} target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true">
-      <Image src={image} alt="" widths={featured ? [144, 288] : [128, 256]} sizes={featured ? '(max-width: 767px) 88px, 144px' : '(max-width: 767px) 72px, 128px'} loading="lazy" decoding="async" />
-    </a>
-    <div class="project-heading">
-      <h3 id={`project-${index}`}>{title}</h3>
+<article class="project-entry" data-id={title} data-tags={tags.join(' ')} data-dimensions={`${image.width} × ${image.height}ピクセル`}>
+  <button type="button" class="file-disclosure" data-expand aria-label={`${title}を展開`} aria-expanded="false"><SFSymbol name="chevron.right" class="file-chevron" /></button>
+  <details name="project-files" open={index === 0}>
+    <summary data-pick aria-label={`${title}の詳細`} aria-describedby={`project-comment-${index}`}>
+      <span class="file-name"><Image src={icon} class:list={['project-icon', { 'screen-icon': icon.width !== icon.height }]} width={64} height={64} widths={[32, 64, 128]} sizes="64px" fit="cover" alt="" draggable="false" /><strong>{titleParts.map((part, i) => <>{i > 0 && <wbr />}{part}</>)}</strong></span>
+      <span class="file-platform">{tags[0]}</span>
+      <span class="file-kind">{kind}</span>
+      <span class="file-comment" id={`project-comment-${index}`}>{description}</span>
+    </summary>
+    <div class="project-info">
+      <div class:list={['info-art', { 'app-art': showsIcon }]}>
+        <Image src={image} alt={`${title}の${showsIcon ? 'アイコン' : '画面'}`} widths={[144, 288, 480, 640]} sizes="(max-width: 680px) 68px, 280px" loading="lazy" decoding="async" />
+      </div>
+      <h3>{titleParts.map((part, i) => <>{i > 0 && <wbr />}{part}</>)}</h3>
       <p class="project-tags">{tags.join(' / ')}</p>
+      <p class="info-description">{description}</p>
+      <div class="info-links">
+        <a href={siteUrl} target="_blank" rel="noopener noreferrer">{siteLabel}<SFSymbol name="arrow.up.right" /></a>
+        {guideUrl && <a href={guideUrl} target="_blank" rel="noopener noreferrer">使い方を見る<SFSymbol name="arrow.up.right" /></a>}
+        {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer">ソースコード<SFSymbol name="arrow.up.right" /></a>}
+      </div>
     </div>
-    <p class="project-description">{description}</p>
-    <div class="project-links">
-      <a class={outlineButton} href={siteUrl} target="_blank" rel="noopener noreferrer" aria-label={`${title}：${siteLabel}（新しいタブ）`}>{siteLabel}</a>
-      {guideUrl && <a class={outlineButton} href={guideUrl} target="_blank" rel="noopener noreferrer" aria-label={`${title}：使い方を見る（新しいタブ）`}>使い方を見る</a>}
-      {sourceUrl && <a class={outlineButton} href={sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`${title}のソースコードを新しいタブで開く`}>ソースコード</a>}
-    </div>
-  </Card>
+  </details>
+  <div class="folder-children" hidden></div>
+  <template class="folder-contents">
+    {files.map(file => {
+      const Tag = file.url ? 'a' : 'button';
+      return <div class="finder-child" data-child={file.name} data-project={title}>
+        <Tag {...(file.url ? { href: file.url, target: '_blank', rel: 'noopener noreferrer', 'data-file-link': true } : { type: 'button', ...(file.kind === '画像' ? { 'data-image-file': true } : { 'data-readme': true }) })}>
+          <span class="child-name">{file.kind === '画像' ? <Image src={image} widths={[48, 128]} sizes="48px" loading="lazy" alt="" /> : <SFSymbol name={file.url ? 'link' : 'doc.text'} />}<strong>{file.name}</strong></span>
+          <span class="file-platform">{tags[0]}</span><span class="file-kind">{file.kind}</span>
+        </Tag>
+      </div>
+    })}
+  </template>
 </article>

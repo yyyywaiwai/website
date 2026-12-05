@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   site: 'https://yyyywaiwai.com',
   output: 'static',
+  devToolbar: { enabled: false },
   integrations: [react()],
   vite: { plugins: [tailwindcss()] },
 })

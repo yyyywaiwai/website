@@ -1,0 +1,9 @@
+---
+interface Props { name: string; class?: string }
+const { name, class: extra } = Astro.props;
+---
+<span class:list={['sf-symbol', extra]} aria-hidden="true" style={`--symbol:url('/sf-symbols/${name}.png')`}></span>
+<style is:global>
+  :where(.sf-symbol) { display: inline-block; flex: none; width: 1em; height: 1em; background: currentColor; -webkit-mask: var(--symbol) center / contain no-repeat; mask: var(--symbol) center / contain no-repeat; }
+  @media (forced-colors: active) { .sf-symbol { forced-color-adjust: none; } }
+</style>

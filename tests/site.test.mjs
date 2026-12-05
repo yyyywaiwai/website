@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
 
 const output = new URL('../dist/', import.meta.url);
 assert.ok(existsSync(new URL('index.html', output)), 'Run npm run build before npm test');
@@ -13,7 +11,7 @@ const attributes = (tag) => Object.fromEntries(
 );
 const tags = (name) => [...html.matchAll(new RegExp(`<${name}\\b(?:"[^"]*"|'[^']*'|[^'">])*>`, 'g'))].map((match) => attributes(match[0]));
 
-test('Static page preserves metadata, project cards, and accessible links', () => {
+test('Static desktop preserves metadata, accessible project files, and external links', () => {
   assert.match(html, /<html lang="ja">/);
   assert.match(html, /<title>yyyywaiwai \| Personal Lab<\/title>/);
   assert.equal([...html.matchAll(/<h1\b/g)].length, 1);
@@ -38,11 +36,11 @@ test('Static page preserves metadata, project cards, and accessible links', () =
   const articles = [...html.matchAll(/<article\b[\s\S]*?<\/article>/g)].map((match) => match[0]);
   assert.equal(articles.length, projects.length);
   for (const [index, [title, url]] of projects.entries()) {
-    assert.ok(articles[index].includes(`>${title}<`), `Project title: ${title}`);
+    assert.ok(articles[index].replaceAll('<wbr>', '').includes(`<h3>${title}</h3>`), `Project title: ${title}`);
     assert.ok(articles[index].includes(`href="${url}"`), `Project link: ${title}`);
     if (title === 'AirQuickApp') assert.ok(articles[index].includes('href="https://airquick.yyyywaiwai.com/support/#app"'), 'AirQuickApp guide link');
-    assert.ok(articles[index].includes('data-slot="card"'), 'Uses shadcn Card');
-    assert.match(articles[index], /<h3\b[^>]*>[^<]+<\/h3>\s*<p class="project-tags">[^<]+ \/ [^<]+<\/p>/, 'Platform and technology follow the project name');
+    assert.match(articles[index], /<details\b[\s\S]*?<summary\b/, 'Each file can be opened without JavaScript');
+    assert.match(articles[index], /<img\b[^>]*alt="[^"]+"/, 'Each file has a labeled preview');
   }
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
   assert.equal(new Set(ids).size, ids.length, 'IDs are unique');
@@ -60,9 +58,9 @@ test('Static page preserves metadata, project cards, and accessible links', () =
 });
 
 test('Referenced local styles, scripts, and responsive images exist', () => {
-  const references = new Set();
+  const references = new Set([...html.matchAll(/\/sf-symbols\/[\w.]+\.png/g)].map(match => match[0]));
   for (const tag of [...tags('script'), ...tags('link'), ...tags('img'), ...tags('source'), ...tags('button')]) {
-    for (const key of ['src', 'href', 'data-rickroll']) if (tag[key]) references.add(tag[key]);
+    for (const key of ['src', 'href']) if (tag[key]) references.add(tag[key]);
     for (const item of tag.srcset?.split(',') ?? []) references.add(item.trim().split(/\s+/)[0]);
   }
   let localCount = 0;
@@ -72,76 +70,29 @@ test('Referenced local styles, scripts, and responsive images exist', () => {
     assert.ok(existsSync(file), `Built asset: ${reference}`);
     localCount++;
   }
-  assert.ok(localCount >= 7, 'Checks stylesheet, avatar, animation, and project images');
+  assert.ok(localCount >= 7, 'Checks the stylesheet and project images');
 });
 
-test('Native avatar timer, reduced motion, and navigation work without React', () => {
-  const source = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
-  const script = source.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-  assert.ok(script, 'Page client script exists');
-  const portrait = { src: 'https://yyyywaiwai.com/icon.jpg' };
-  const classes = new Set();
-  const timers = new Map();
-  const reducedMotion = { matches: false };
-  const links = ['about', 'projects', 'music'].map((nav) => ({
-    dataset: { nav },
-    attributes: {},
-    setAttribute(name, value) { this.attributes[name] = value; },
-    removeAttribute(name) { delete this.attributes[name]; },
-  }));
-  const sections = Object.fromEntries(links.map((link) => [link.dataset.nav, { id: link.dataset.nav }]));
-  let click;
-  let observeEntries;
-  let nextTimer = 0;
-  const observed = [];
-  const avatar = {
-    dataset: { rickroll: '/_astro/rickroll.gif' },
-    title: '押してみて',
-    querySelector: () => portrait,
-    classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) },
-    addEventListener: (event, listener) => { assert.equal(event, 'click'); click = listener; },
-  };
-  class IntersectionObserver {
-    constructor(callback) { observeEntries = callback; }
-    observe(section) { observed.push(section.id); }
+
+test('Dock and menu launch named windows; only Finder starts open', () => {
+  const windows = tags('section').filter(tag => 'data-window' in tag);
+  const ids = ['about', 'music', 'projects', 'settings'];
+  assert.deepEqual(windows.map(tag => tag.id).sort(), ids);
+  assert.deepEqual(windows.filter(tag => !('hidden' in tag)).map(tag => tag.id), ['projects']);
+  const dock = html.match(/<nav\b[^>]*\bid="dock"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(dock, 'Dock is a navigation landmark');
+  assert.deepEqual([...dock.matchAll(/\bdata-open="([^"]+)"/g)].map(match => match[1]).sort(), ids);
+  for (const anchor of tags('a').filter(tag => 'data-open' in tag)) {
+    assert.ok(ids.includes(anchor['data-open']));
+    assert.equal(anchor.href, '#' + anchor['data-open']);
   }
-  const context = {
-    document: {
-      querySelector: () => avatar,
-      querySelectorAll: () => links,
-      getElementById: (id) => sections[id],
-    },
-    window: {
-      matchMedia: (query) => { assert.equal(query, '(prefers-reduced-motion: reduce)'); return reducedMotion; },
-      clearTimeout: (id) => timers.delete(id),
-      setTimeout: (callback, delay) => { timers.set(++nextTimer, { callback, delay }); return nextTimer; },
-      IntersectionObserver,
-    },
-    IntersectionObserver,
-  };
-  const code = stripTypeScriptTypes(script);
-  runInNewContext(code, context);
-  click();
-  assert.equal(portrait.src, avatar.dataset.rickroll);
-  assert.ok(classes.has('is-surprised'));
-  assert.equal(timers.get(nextTimer).delay, 3000);
-  click();
-  assert.equal(timers.size, 1, 'Repeated clicks cancel the previous timer');
-  timers.get(nextTimer).callback();
-  assert.equal(portrait.src, 'https://yyyywaiwai.com/icon.jpg');
-  assert.equal(avatar.title, '押してみて');
-  assert.equal(classes.size, 0);
-  click();
-  assert.equal(portrait.src, avatar.dataset.rickroll);
-  reducedMotion.matches = true;
-  click();
-  assert.equal(portrait.src, 'https://yyyywaiwai.com/icon.jpg', 'Reduced motion restores the still image even during a GIF');
-  assert.equal(timers.get(nextTimer).delay, 1500);
-  assert.deepEqual(observed, ['about', 'projects', 'music']);
-  observeEntries([{ target: sections.projects, isIntersecting: true }]);
-  assert.equal(links[1].attributes['aria-current'], 'location');
-  assert.equal(links.filter((link) => link.attributes['aria-current']).length, 1);
-  observeEntries([{ target: sections.about, isIntersecting: false }]);
-  assert.equal(links[1].attributes['aria-current'], 'location', 'Off-screen entries do not change navigation');
-  assert.doesNotThrow(() => runInNewContext(code, { document: { querySelector: () => null }, window: {} }), 'Optional browser features fail gracefully');
+  for (const window of windows) assert.ok(window['aria-label'], 'Every window has an accessible name');
+  const buttons = tags('button').filter(tag => 'data-win-action' in tag);
+  for (const action of ['close', 'minimize', 'zoom']) {
+    const named = buttons.filter(tag => tag['data-win-action'] === action && tag['aria-label']);
+    assert.equal(named.length, windows.length, `Each window provides an accessible ${action} action`);
+  }
+  for (const url of ['https://x.com/yyyyyy_public', 'https://discord.com/invite/DfRhN8uFjX']) {
+    assert.ok(tags('a').some(tag => tag.href === url), `Profile link remains reachable: ${url}`);
+  }
 });

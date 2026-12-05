@@ -1,17 +1,15 @@
-# yyyywaiwai / personal lab
+# yyyywaiwai / Personal Lab
 
-Astro で静的生成する個人ポートフォリオ。shadcn/ui の Button・Card と Tailwind CSS を使っています。
+Macのデスクトップを模した、Astro製の個人ポートフォリオです。Finderで6つの作品を選ぶと、プレビューに説明と配布先が表示されます。Dockから自己紹介、ミュージック、システム設定を開けます。
 
-## 開発
+## 開発と検証
 
-Node.js 24.16 以降の 24.x、または `package.json` の `engines` を満たすバージョンが必要です。
+Node.jsの対応バージョンは `package.json` の `engines` を参照してください。
 
 ```sh
 npm ci
 npm run dev
 ```
-
-## 検証・ビルド
 
 ```sh
 npm run lint
@@ -20,22 +18,24 @@ npm test
 npm run preview
 ```
 
-ビルド結果は `dist/`。既存の静的ホスティングでビルドコマンド `npm run build`、公開ディレクトリ `dist` を指定してください。公開サイトへのデプロイはこのリポジトリの変更とは別の作業です。
+ビルド成果物は `dist/` です。ブラウザの回帰テストにはGoogle ChromeとPlaywright Coreを使います。プロジェクト外にインストールしたものを使う場合は、`PLAYWRIGHT_PATH=/path/to/playwright-core/index.mjs npm test` で実行できます。Playwrightがない環境ではブラウザのテストだけスキップします。
 
-## 構成
+## 画面と操作
 
-- `src/pages/index.astro`: ページ、メタ情報、ナビゲーション、アバターの小さな仕掛け
-- `src/components/Projects.astro`: プロジェクトの一覧データ
-- `src/components/ProjectCard.astro`: プロジェクトの共通表示
-- `src/components/Music.astro`: Last.fm と Apple Music
-- `src/components/ui/`: shadcn/ui のコンポーネント
-- `src/index.css`: 配色、レイアウト、レスポンシブ、アクセシビリティ
-- `tests/`: Node.js 標準機能によるクライアント動作・静的 HTML の回帰チェック
+- **Finder**：初期のリストには6作品の概要が全文表示されます。広い一覧では「コメント」列に、狭い一覧では作品名の下に並びます。クリックで右のプレビューに画像やリンクを表示し、ダブルクリックで作品フォルダを開きます。開閉三角では一覧のまま中身を確認できます。タッチ操作では1回のタップで開きます。一覧とリンクはJavaScriptを無効にしても読めます。
+- **プレビューの幅**：一覧と右ペインの境界を左にドラッグするとプレビューが広がり、右にドラッグすると狭まります。ダブルクリックで標準幅に戻ります。キーボードではTabで境界に移り、左右キーで調整、Enterで標準幅に戻せます。Finderが狭いときはプレビューを一覧の下に表示します。
+- **表示と移動**：ツールバーまたはメニューバーの「表示」でアイコン・リスト・カラム・ギャラリーを切り替えます。戻る・進むはツールバー、「上のフォルダ」は「移動」または下端のパスから。キーボードでは ⌘↓ で開く、⌘↑ で上のフォルダへ移動できます。ブラウザが優先するショートカットはメニューからも操作できます。
+- **タブ**：ツールバー下の「＋」で今の場所を別のタブに開けます。フォルダ、選んだファイル、表示形式、戻る・進むの履歴はタブごとに保持されます。
+- **クイックルック**：項目を選んでスペースキーを押すと、フォルダの概要、画像、書類、リンク先のURLをその場で確認できます。スペースキーかEscで閉じると選択した項目に戻ります。
+- **このサイトについて**：「詳細情報…」からプロフィールの続きとGitHub・X・Discordを開けます。
+- **システム設定**：外観、カラー、Liquid Glassの色合い、壁紙、Dockのサイズ・拡大率・しまい方を変更できます。設定はこのブラウザに保存され、OSの設定は変わりません。透明度や動きを抑える設定も反映します。
+- **ミュージック**：Last.fmの再生履歴とApple Musicのプレイリストを表示します。埋め込みが使えなくても各サービスへのリンクは残ります。
+- **Dock**：ポインタに近いアイコンから連続して拡大します。黄色のボタンでしまったウインドウは、Dockのサムネイルかアプリアイコンをクリックして戻せます。画面が狭いときはアプリアイコンにまとめます。
+- **ウインドウ**：タイトルバーをドラッグすると移動、四辺や四隅をドラッグすると伸縮します。「ウインドウ」メニューでもサイズを変更できます。タイトルバーをダブルクリックして拡大した後や、Dockから戻したときも、調整した大きさに戻せます。小さなタッチ画面では画面幅に合わせて表示します。`/#projects`、`/#about`、`/#settings`、`/#music` は直接開けます。
 
-本文と shadcn/ui はビルド時に HTML 化し、React のクライアントランタイムは配信しません。ブラウザーの JavaScript はナビゲーション・アバター・音楽ウィジェットだけです。OS のダークモードと動きを減らす設定に追随します。
+## 素材
 
-フォントは Geist をセルフホストし、アイコンは Radix Icons に統一しています。
-
-Last.fm のカードは外部サービスに依存します。表示中のタブだけ 60 秒ごとに先読みし、成功したときだけ差し替えます。取得失敗時にも Last.fm / Apple Music の直リンクを利用できます。
-
-導入資料: [Astro の React 連携](https://docs.astro.build/en/guides/integrations-guide/react/) / [shadcn/ui の Astro 設定](https://ui.shadcn.com/docs/installation/astro)
+- Finderの作品アイコンには各アプリの実素材を使っています。MioWidget・AirQuickAppはそれぞれのIcon Composerデータ、Airlift Browserはプロジェクトのアプリアイコン、AirQuickTweakは設定バンドルの画像です。DeviceHubEnablerはプロジェクトの画面を正方形に切り出し、右のプレビューには元の画面を表示します。
+- 海岸の壁紙は、このサイト用に生成したオリジナル画像です。
+- Dockのアプリ、フォルダやディスク、Mac本体などの画像はmacOS同梱の素材です。SF SymbolsはAppKit経由で取得し、テンプレート画像として色を付けています。再取得用のスクリプトは `scripts/` にあります。通常のビルドでMacから抽出する処理は走りません。
+- Appleのシステム画像・シンボルと商標はAppleに帰属します。一般のWeb向け素材として再配布できるライセンスではありません。参照：[Xcode and Apple SDKs Agreement §2.10](https://www.apple.com/legal/sla/docs/xcode.pdf#page=6)、[Appleの商標・著作権ガイドライン](https://www.apple.com/legal/intellectual-property/guidelinesfor3rdparties.html)。

@@ -1,56 +1,63 @@
 ---
-import { outlineButton } from './ui/button';
+import SFSymbol from './SFSymbol.astro';
 
 const lastFmProfile = 'https://www.last.fm/user/yyyywaiwai';
 const lastFmCard = 'https://www.russ.rest/lastfm-last-played?username=yyyywaiwai&width=900';
 const playlist = 'https://music.apple.com/jp/playlist/favorite-songs/pl.u-0JUYxokm3b';
 ---
 
-<section id="music" class="section-block music-section" aria-labelledby="music-title">
-  <div class="section-heading">
-    <h2 id="music-title">いつも聴いている音楽</h2>
-    <p>Mr.Childrenとラーメンに元気をもらっています。いつもの曲をくり返し聴いています。</p>
-  </div>
-
-  <div class="music-grid">
-    <div class="listening-panel">
-      <div class="listening-heading"><h3>最近聴いた曲</h3><a class={outlineButton} href={lastFmProfile} target="_blank" rel="noopener noreferrer">Last.fmを見る</a></div>
-      <a class="lastfm-card" href={lastFmProfile} target="_blank" rel="noopener noreferrer" aria-label="Last.fmを見る（現在再生中または最近再生した曲）">
-        <span class="lastfm-fallback"><span class={outlineButton}>Last.fmを見る</span></span>
-        <img id="lastfm-image" src={lastFmCard} data-card-url={lastFmCard} width="900" height="280" loading="lazy" alt="Last.fmの現在再生中または最近再生した曲" />
-      </a>
-    </div>
-
-    <div class="playlist-panel">
-      <div class="playlist-heading">
-        <h3>お気に入りのプレイリスト</h3>
-        <span class="playlist-service">Apple Music</span>
+<div class="music-library">
+  <div class="library-layout">
+    <header class="library-intro">
+      <div class="record-sleeve" aria-hidden="true"><i></i><b></b></div>
+      <div>
+        <h2>いつもの音楽</h2>
+        <p>Mr.Childrenとラーメンに元気をもらっています。好きな曲は何度も聴きます。</p>
       </div>
-      <div class="playlist-embed" id="playlist-embed">
-        <div class="embed-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
-        <iframe
-          id="apple-music-playlist"
-          src="https://embed.music.apple.com/jp/playlist/favorite-songs/pl.u-0JUYxokm3b?theme=light"
-          title="yyyywaiwaiのApple Musicお気に入りプレイリスト"
-          width="660"
-          height="450"
-          loading="lazy"
-          allow="autoplay *; encrypted-media *; fullscreen *; clipboard-write"
-          sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation"
-        ></iframe>
-      </div>
-      <a class={outlineButton} href={playlist} target="_blank" rel="noopener noreferrer">
-        Apple Musicで開く
-      </a>
+    </header>
+
+    <div class="music-shelves">
+      <section aria-labelledby="history-heading">
+        <div class="shelf-title">
+          <h3 id="history-heading">最近聴いた曲</h3>
+          <a href={lastFmProfile} target="_blank" rel="noopener noreferrer">Last.fm<SFSymbol name="arrow.up.right" /></a>
+        </div>
+        <a class="lastfm-card" href={lastFmProfile} target="_blank" rel="noopener noreferrer" aria-label="Last.fmで最近の再生履歴を見る">
+          <span class="lastfm-fallback">Last.fmで最近の再生履歴を見る</span>
+          <img id="lastfm-image" src={lastFmCard} data-card-url={lastFmCard} width="900" height="280" loading="lazy" alt="" />
+        </a>
+      </section>
+
+      <section aria-labelledby="playlist-heading">
+        <div class="shelf-title">
+          <h3 id="playlist-heading">お気に入り</h3>
+          <a href={playlist} target="_blank" rel="noopener noreferrer">Apple Music<SFSymbol name="arrow.up.right" /></a>
+        </div>
+        <div class="playlist-embed" id="playlist-embed">
+          <div class="embed-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
+          <iframe
+            id="apple-music-playlist"
+            src="https://embed.music.apple.com/jp/playlist/favorite-songs/pl.u-0JUYxokm3b?theme=light"
+            title="yyyywaiwaiのApple Musicお気に入りプレイリスト"
+            width="660"
+            height="352"
+            loading="lazy"
+            allow="autoplay *; encrypted-media *; fullscreen *; clipboard-write"
+            sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation"
+          ></iframe>
+        </div>
+      </section>
     </div>
   </div>
-</section>
+</div>
 
 <script>
   const image = document.querySelector<HTMLImageElement>('#lastfm-image');
 
   if (image) {
     let pendingUrl: string | null = null;
+    const card = image.parentElement;
+    let onScreen = !card || !('IntersectionObserver' in window);
     const showImage = () => { image.hidden = false; };
     const hideImage = () => { image.hidden = true; };
     image.addEventListener('load', showImage);
@@ -58,7 +65,7 @@ const playlist = 'https://music.apple.com/jp/playlist/favorite-songs/pl.u-0JUYxo
     if (image.complete && image.naturalWidth === 0) hideImage();
 
     const refresh = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (!onScreen || document.visibilityState !== 'visible') return;
       const next = `${image.dataset.cardUrl}&refresh=${Math.floor(Date.now() / 60_000)}`;
       if ((!image.hidden && image.src === next) || pendingUrl === next) return;
 
@@ -76,7 +83,14 @@ const playlist = 'https://music.apple.com/jp/playlist/favorite-songs/pl.u-0JUYxo
       probe.src = next;
     };
 
-    refresh();
+    if (card && 'IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => {
+        onScreen = entry.isIntersecting;
+        if (onScreen) refresh();
+      }).observe(card);
+    } else {
+      refresh();
+    }
     window.setInterval(refresh, 60_000);
     document.addEventListener('visibilitychange', refresh);
   }
@@ -87,13 +101,16 @@ const playlist = 'https://music.apple.com/jp/playlist/favorite-songs/pl.u-0JUYxo
   if (playlist && embed) {
     const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
     let placeholderTimeout: number;
+    let appliedTheme: string;
     const stopLoading = () => {
       delete embed.dataset.loading;
       window.clearTimeout(placeholderTimeout);
     };
     const updateTheme = () => {
       const url = new URL(playlist.src);
-      const theme = darkMode.matches ? 'dark' : 'light';
+      const theme = document.documentElement.dataset.theme || (darkMode.matches ? 'dark' : 'light');
+      if (theme === appliedTheme) return;
+      appliedTheme = theme;
       embed.dataset.loading = 'true';
       window.clearTimeout(placeholderTimeout);
       placeholderTimeout = window.setTimeout(stopLoading, 8_000);
@@ -106,28 +123,45 @@ const playlist = 'https://music.apple.com/jp/playlist/favorite-songs/pl.u-0JUYxo
     playlist.addEventListener('load', stopLoading);
     playlist.addEventListener('error', stopLoading);
     darkMode.addEventListener('change', updateTheme);
+    document.addEventListener('desktop-themechange', updateTheme);
     updateTheme();
   }
 </script>
 
 <style>
-  .music-grid { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 64px; align-items: start; }
-  .listening-panel, .playlist-panel { min-width: 0; }
-  .listening-heading, .playlist-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-  h3 { font-size: 0.9375rem; font-weight: 500; line-height: 1.6; }
-  .lastfm-card { position: relative; display: block; overflow: hidden; aspect-ratio: 900 / 280; margin-top: 12px; border-radius: var(--control-radius); background: var(--muted); }
-  .lastfm-fallback { position: absolute; inset: 0; display: grid; place-items: center; }
-  .lastfm-card img { position: relative; width: 100%; height: 100%; object-fit: cover; background: var(--muted); }
+  .music-library { flex: 1; min-height: 0; height: 100%; overflow: auto; container-type: inline-size; color: var(--ink); background: var(--panel); }
+  .library-layout { display: grid; grid-template-columns: minmax(152px, 0.8fr) minmax(0, 1.65fr); gap: 28px; align-items: start; padding: 24px; }
+  .library-intro h2 { margin: 12px 0 4px; font-size: 22px; font-weight: 650; line-height: 1.35; }
+  .library-intro p { margin: 0; font-size: 13px; line-height: 1.75; color: var(--secondary); }
+  .record-sleeve { isolation: isolate; position: relative; aspect-ratio: 1.25; }
+  .record-sleeve i, .record-sleeve b { position: absolute; inset-block: 3% 2%; aspect-ratio: 1; }
+  .record-sleeve i { right: 0; border-radius: 50%; border: 1px solid #292720;
+    background: radial-gradient(circle, #302820 0 2%, #f4aa70 2.5% 19%, transparent 19.5%),
+      repeating-radial-gradient(circle, transparent 0 2px, #ffffff16 2px 3px),
+      conic-gradient(from 12deg, #17191b, #555654 15%, #16171a 27%, #272729 55%, #5a5857 65%, #17191b 81%); }
+  .record-sleeve b { left: 0; overflow: hidden; border-radius: 3px; background: #ead9bb;
+    background-image: radial-gradient(circle at 24% 26%, #eb6e47 0 11%, transparent 11.5%),
+      repeating-radial-gradient(ellipse at 108% 126%, #823f39 0 9%, #f1c49e 9.5% 11%, #aa4e3b 11.5% 19%, #e38d63 19.5% 20.5%, transparent 21% 32%);
+    box-shadow: inset -1px 0 1px #28180c38, 2px 2px 5px #20180c24; }
+  .music-shelves { display: grid; gap: 20px; min-width: 0; }
+  .shelf-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .shelf-title h3 { margin: 0; font-weight: 600; font-size: 15px; }
+  .shelf-title a { display: inline-flex; align-items: center; min-height: 28px; gap: 2px; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--accent); }
+  .shelf-title a:hover { text-decoration: underline; }
+  .shelf-title :global(.sf-symbol) { width: 13px; height: 13px; }
+  .lastfm-card { position: relative; display: grid; align-items: center; overflow: hidden; aspect-ratio: 900 / 280; border-radius: 8px; background: var(--inset); }
+  .lastfm-fallback { padding: 12px; text-align: center; color: var(--secondary); font-size: 13px; }
+  .lastfm-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .lastfm-card img[hidden] { display: none; }
-  .playlist-heading { margin-bottom: 24px; min-height: 24px; }
-  .playlist-service { color: var(--muted-foreground); font-size: 0.75rem; white-space: nowrap; }
-  .playlist-embed { position: relative; overflow: hidden; border-radius: var(--media-radius); background: var(--muted); margin-bottom: 12px; }
+  .playlist-embed { position: relative; overflow: hidden; border-radius: 8px; background: var(--inset); }
   iframe { position: relative; display: block; width: 100%; max-width: 100%; border: 0; }
-  .embed-placeholder { position: absolute; inset: 0; display: grid; align-content: start; gap: 16px; padding: 24px; opacity: 0; transition: opacity 180ms ease; pointer-events: none; }
-  .embed-placeholder span { display: block; height: 40px; border-radius: var(--control-radius); background: var(--border); }
-  .embed-placeholder span:first-child { width: 45%; height: 96px; margin-bottom: 24px; }
-  .playlist-embed[data-loading] .embed-placeholder { opacity: 1; }
-  @media (min-width: 768px) and (max-width: 1023px) { .music-grid { gap: 32px; } .playlist-heading { align-items: start; flex-direction: column; gap: 4px; } }
-  @media (max-width: 767px) { .music-grid { grid-template-columns: 1fr; gap: 36px; } .playlist-heading { margin-bottom: 20px; } }
-  @media (prefers-reduced-motion: reduce) { .embed-placeholder { transition: none; } }
+  .embed-placeholder { position: absolute; inset: 0; display: none; align-content: start; gap: 12px; padding: 16px; pointer-events: none; }
+  .embed-placeholder span { height: 28px; border-radius: 5px; background: var(--line); }
+  .embed-placeholder span:first-child { width: 72px; height: 72px; margin-bottom: 12px; }
+  .playlist-embed[data-loading] .embed-placeholder { display: grid; }
+  @container (max-width: 520px) {
+    .library-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; }
+    .library-intro { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: center; }
+    .library-intro h2 { margin-top: 0; font-size: 19px; }
+  }
 </style>

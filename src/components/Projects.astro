@@ -1,6 +1,10 @@
 ---
+import './finder.css';
+import './finder-views.css';
 import ProjectCard from './ProjectCard.astro';
-import { outlineButton } from './ui/button';
+import { GitHubLogoIcon } from '@radix-ui/react-icons';
+import SFSymbol from './SFSymbol.astro';
+import DesktopIcon from './DesktopIcon.astro';
 import airliftBrowser from '@/assets/airlift-browser.webp';
 import deviceHubEnabler from '@/assets/devicehubenabler.webp';
 import airQuickApp from '@/assets/airquick-app.webp';
@@ -8,22 +12,100 @@ import airQuickTweak from '@/assets/airquick-tweak.webp';
 import iijwidget from '@/assets/iijwidget_gradient.jpg';
 import iMons from '@/assets/iMonos_compressed.png';
 
+import mioWidgetIcon from '@/assets/project-icons/mio-widget.webp';
+import airliftIcon from '@/assets/project-icons/airlift-browser.webp';
+import airQuickAppIcon from '@/assets/project-icons/airquick-app.webp';
+import airQuickTweakIcon from '@/assets/project-icons/airquick-tweak.webp';
+
 const projects = [
-  { title: 'iMons', description: 'Twitter保存ランキングを見るために作った、iOS用のクライアントです。', image: iMons, siteUrl: 'https://imons.yyyywaiwai.com/', siteLabel: '公式サイトを見る', tags: ['iOS', 'SwiftUI'], featured: true },
-  { title: 'MioWidget', description: 'IIJmioのデータ残量がホーム画面でわかる、非公式のウィジェットです。', image: iijwidget, siteUrl: 'https://apps.apple.com/jp/app/miowidget/id6758489056', siteLabel: 'App Storeで見る', sourceUrl: 'https://github.com/yyyywaiwai/IIJWidget', tags: ['iOS', 'SwiftUI'] },
-  { title: 'Airlift Browser', description: 'iPhoneやiPadのデータをアプリごとにMacへバックアップし、復元できます。', image: airliftBrowser, siteUrl: 'https://github.com/yyyywaiwai/airliftbrowser', siteLabel: 'GitHubで見る', tags: ['macOS', 'バックアップ'] },
-  { title: 'DeviceHubEnabler', description: '脱獄したiPhoneの画面とシステム音声を、MacのXcode DeviceHubで確認できます。', image: deviceHubEnabler, siteUrl: 'https://github.com/yyyywaiwai/DeviceHubEnabler', siteLabel: 'GitHubで見る', tags: ['iOS', 'Tweak'] },
-  { title: 'AirQuickApp', description: 'AndroidのQuick Shareと写真やファイルをやり取りできる、脱獄不要のiPhone・iPadアプリです。', image: airQuickApp, siteUrl: 'https://apps.apple.com/us/app/airquickapp/id6831516280', siteLabel: 'App Storeで見る', guideUrl: 'https://airquick.yyyywaiwai.com/support/#app', sourceUrl: 'https://github.com/yyyywaiwai/AirQuickApp', tags: ['iOS', 'Quick Share'] },
-  { title: 'AirQuickTweak', description: '脱獄したiPhoneの標準AirDrop画面から、AndroidのQuick Shareとファイルを送受信できます。', image: airQuickTweak, siteUrl: 'https://airquick.yyyywaiwai.com/support/#tweak', siteLabel: '使い方を見る', sourceUrl: 'https://github.com/yyyywaiwai/AirQuickTweak', tags: ['iOS', 'Tweak'] },
+  { title: 'iMons', description: 'Twitter保存ランキングを見るために作った、iOS用のクライアントです。', image: iMons, siteUrl: 'https://imons.yyyywaiwai.com/', siteLabel: '公式サイトを見る', tags: ['iOS', 'SwiftUI'], kind: 'アプリ' },
+  { title: 'MioWidget', icon: mioWidgetIcon, description: 'IIJmioのデータ残量がホーム画面でわかる、非公式のウィジェットです。', image: iijwidget, siteUrl: 'https://apps.apple.com/jp/app/miowidget/id6758489056', siteLabel: 'App Storeで見る', sourceUrl: 'https://github.com/yyyywaiwai/IIJWidget', tags: ['iOS', 'SwiftUI'], kind: 'ウィジェット' },
+  { title: 'Airlift Browser', icon: airliftIcon, description: 'iPhoneやiPadのデータをアプリごとにMacへバックアップし、復元できます。', image: airliftBrowser, siteUrl: 'https://github.com/yyyywaiwai/airliftbrowser', siteLabel: 'GitHubで見る', tags: ['macOS', 'バックアップ'], kind: 'アプリ' },
+  { title: 'DeviceHubEnabler', description: '脱獄したiPhoneの画面とシステム音声を、MacのXcode DeviceHubで確認できます。', image: deviceHubEnabler, siteUrl: 'https://github.com/yyyywaiwai/DeviceHubEnabler', siteLabel: 'GitHubで見る', tags: ['iOS', 'Tweak'], kind: 'Tweak' },
+  { title: 'AirQuickApp', icon: airQuickAppIcon, description: 'AndroidのQuick Shareと写真やファイルをやり取りできる、脱獄不要のiPhone・iPadアプリです。', image: airQuickApp, siteUrl: 'https://apps.apple.com/us/app/airquickapp/id6831516280', siteLabel: 'App Storeで見る', guideUrl: 'https://airquick.yyyywaiwai.com/support/#app', sourceUrl: 'https://github.com/yyyywaiwai/AirQuickApp', tags: ['iOS', 'Quick Share'], kind: 'アプリ' },
+  { title: 'AirQuickTweak', icon: airQuickTweakIcon, description: '脱獄したiPhoneの標準AirDrop画面から、AndroidのQuick Shareとファイルを送受信できます。', image: airQuickTweak, siteUrl: 'https://airquick.yyyywaiwai.com/support/#tweak', siteLabel: '使い方を見る', sourceUrl: 'https://github.com/yyyywaiwai/AirQuickTweak', tags: ['iOS', 'Tweak'], kind: 'Tweak' },
 ];
+const views = [
+  ['grid', 'アイコン', 'square.grid.2x2'], ['list', 'リスト', 'list.bullet'],
+  ['columns', 'カラム', 'rectangle.split.3x1'], ['gallery', 'ギャラリー', 'rectangle.grid.1x2'],
+];
+const filters = ['iOS', 'macOS', 'Tweak'] as const;
 ---
 
-<section id="projects" class="section-block" aria-labelledby="projects-title">
-  <div class="section-heading projects-heading">
-    <h2 id="projects-title">つくったもの</h2>
-    <a class={outlineButton} href="https://github.com/yyyywaiwai" target="_blank" rel="noopener noreferrer">GitHub</a>
+<section id="project-browser" data-view="list" data-folder="" aria-labelledby="finder-title">
+  <div class="finder-layout">
+    <aside class="finder-sidebar" id="finder-sidebar" aria-label="Finderのサイドバー">
+      <div class="finder-handle" data-drag></div>
+      <div class="finder-side-content">
+        <h3>よく使う項目</h3>
+        <button type="button" class="finder-side-item" data-filter="all" aria-pressed="true"><SFSymbol name="folder" />プロジェクト</button>
+        <a class="finder-side-item" href="#about" data-open="about"><SFSymbol name="person.crop.circle" />自己紹介</a>
+        <a class="finder-side-item" href="#music" data-open="music"><SFSymbol name="music.note" />ミュージック</a>
+        <h3>場所</h3>
+        <a class="finder-side-item" href="https://github.com/yyyywaiwai" target="_blank" rel="noopener noreferrer"><GitHubLogoIcon aria-hidden="true" />GitHub</a>
+        <h3>タグ</h3>
+        {filters.map((tag, i) => <button type="button" class="finder-side-item" data-filter={tag} aria-pressed="false"><span class={`file-tag tag-${i}`} aria-hidden="true"></span>{tag}</button>)}
+      </div>
+    </aside>
+    <div class="finder-main">
+      <header class="finder-toolbar" data-drag>
+        <button class="finder-tool mobile-sidebar" type="button" id="finder-sidebar-toggle" aria-label="サイドバー" aria-controls="finder-sidebar" aria-expanded="false" title="サイドバー"><SFSymbol name="sidebar.left" /></button>
+        <div class="finder-tool-group finder-navigation">
+          <button type="button" id="finder-back" aria-label="戻る" title="戻る" disabled><SFSymbol name="chevron.left" /></button>
+          <button type="button" id="finder-forward" aria-label="進む" title="進む" disabled><SFSymbol name="chevron.right" /></button>
+        </div>
+        <h2 id="finder-title">プロジェクト</h2>
+        <div class="finder-view-control">
+          <button type="button" id="finder-view-toggle" class="finder-tool" aria-haspopup="menu" aria-expanded="false" aria-controls="finder-view-menu" title="項目の表示方法を変更" aria-label="表示方法：リスト">
+            {views.map(([view, , symbol]) => <span data-view-symbol={view} hidden={view !== 'list'}><SFSymbol name={symbol} /></span>)}<SFSymbol name="chevron.up.chevron.down" />
+          </button>
+          <div id="finder-view-menu" role="menu" aria-label="表示方法" hidden>
+            {views.map(([view, label, symbol], i) => <button type="button" role="menuitemradio" data-view={view} aria-checked={view === 'list' ? 'true' : 'false'}><SFSymbol name="checkmark" /><SFSymbol name={symbol} /><span>{label}</span><kbd>⌘{i + 1}</kbd></button>)}
+          </div>
+        </div>
+        <button type="button" class="finder-tool finder-preview-tool" id="finder-preview-toggle" aria-label="プレビュー" aria-controls="project-preview" aria-pressed="true" title="プレビュー"><SFSymbol name="sidebar.right" /></button>
+        <button type="button" class="finder-tool" id="finder-search-toggle" data-finder-search aria-label="検索" aria-controls="finder-searchbar" aria-expanded="false" title="検索"><SFSymbol name="magnifyingglass" /></button>
+      </header>
+      <div id="finder-tabbar" class="finder-tabbar" hidden>
+        <div id="finder-tabs" role="tablist" aria-label="Finderのタブ"></div>
+        <button id="finder-new-tab" type="button" title="新規タブ" aria-label="新規タブを開く"><SFSymbol name="plus" /></button>
+      </div>
+      <template id="finder-tab-template"><div class="finder-tab"><button type="button" role="tab" aria-controls="finder-workspace"></button><button type="button" data-close-tab><SFSymbol name="xmark" /></button></div></template>
+      <div class="finder-searchbar" id="finder-searchbar" hidden>
+        <SFSymbol name="magnifyingglass" /><input type="search" id="finder-search" aria-label="プロジェクトを検索" placeholder="プロジェクトを検索" autocomplete="off" /><button type="button" id="finder-end-search" aria-label="検索を閉じる"><SFSymbol name="xmark" /></button>
+      </div>
+      <div class="finder-workspace" id="finder-workspace">
+        <div class="finder-directory">
+          <div class="finder-folder-heading"><span id="finder-folder-icon" aria-hidden="true"><DesktopIcon name="folder" /></span><span id="finder-folder-name">アプリとツール</span></div>
+          <div class="finder-file-header" aria-hidden="true"><span>名前</span><span class="head-platform">環境</span><span class="head-kind">種類</span><span class="head-comment">コメント</span></div>
+          <div id="finder-gallery" hidden></div>
+          <div class="finder-file-area">
+            <div id="project-list" data-layout="list">
+              {projects.map((project, index) => <ProjectCard {...project} index={index} />)}
+            </div>
+            <div id="finder-files" aria-label="フォルダのファイル" hidden></div>
+          </div>
+          <p id="finder-empty" hidden>一致するプロジェクトがありません。</p>
+        </div>
+        <div id="finder-preview-splitter" role="separator" tabindex="0" aria-orientation="vertical"
+          aria-label="プレビューの幅" aria-controls="project-preview" aria-valuenow="300"
+          title="ドラッグまたは左右キーで幅を変更。ダブルクリックまたはEnterで標準幅に戻す"></div>
+        <aside id="project-preview" aria-label="選択したプロジェクトのプレビュー"></aside>
+      </div>
+      <footer class="finder-footer">
+        <nav class="finder-path" aria-label="フォルダのパス">
+          <SFSymbol name="house" /><span>yyyywaiwai</span><SFSymbol name="chevron.right" /><DesktopIcon name="folder" /><button type="button" id="finder-path-folder">プロジェクト</button><span id="finder-current-crumb" hidden><SFSymbol name="chevron.right" /><span></span></span>
+        </nav>
+        <output id="finder-count">{projects.length}項目</output>
+      </footer>
+    </div>
   </div>
-  <div class="project-list">
-    {projects.map((project, index) => <ProjectCard {...project} index={index + 1} />)}
-  </div>
+  <dialog id="finder-readme" aria-labelledby="readme-title">
+    <header><h3 id="readme-title">概要.txt</h3><button type="button" aria-label="プレビューを閉じる"><SFSymbol name="xmark" /></button></header>
+    <div id="readme-art" hidden></div><p></p>
+  </dialog>
 </section>
+
+<script>
+  import '@/scripts/finder';
+</script>

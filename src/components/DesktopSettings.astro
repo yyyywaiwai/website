@@ -1,0 +1,316 @@
+---
+import SFSymbol from './SFSymbol.astro';
+const sections = [
+  ['dock', 'デスクトップとDock', 'dock.rectangle', 'ドック サイズ 拡大 起動済み インジケータ ウインドウ しまう ジニー スケール'],
+  ['appearance', '外観', 'circle.lefthalf.filled', 'テーマ カラー 色 ライト ダーク 自動 アクセント Liquid Glass 透明'],
+  ['wallpaper', '壁紙', 'photo', '風景 海岸 夕暮れ 墨 背景'],
+];
+const appearances = [['light', 'ライト'], ['dark', 'ダーク'], ['system', '自動']];
+const accents = [
+  ['multi', 'マルチカラー', 'conic-gradient(#f1676c, #ffcf5b, #80bd58, #4cb8db, #788af6, #cd77c5, #f1676c)'],
+  ['blue', 'ブルー', '#1c87ff'], ['purple', 'パープル', '#ac71c5'], ['pink', 'ピンク', '#f47fa9'],
+  ['red', 'レッド', '#ee6059'], ['orange', 'オレンジ', '#f9a441'], ['yellow', 'イエロー', '#f3cb31'],
+  ['green', 'グリーン', '#6ab95b'], ['graphite', 'グラファイト', '#96999e'],
+];
+const wallpapers = [['coast', '海岸'], ['dusk', '夕暮れ'], ['graphite', '墨']];
+---
+
+<form id="desktop-settings" aria-label="サイトの表示設定">
+  <aside class="settings-sidebar" id="settings-sections" aria-label="設定の項目">
+    <label class="settings-search">
+      <SFSymbol name="magnifyingglass" />
+      <input type="search" id="settings-search" aria-label="設定を検索" placeholder="検索" autocomplete="off" />
+    </label>
+    <a class="settings-profile" data-open="about" href="#about">
+      <img src="/icon.jpg" width="36" height="36" alt="" />
+      <span><strong>yyyywaiwai</strong><small>Personal Lab</small></span>
+    </a>
+    <nav aria-label="設定のカテゴリ">
+      {sections.map(([page, label, symbol, keywords]) =>
+        <button type="button" data-settings-page={page} data-keywords={keywords} aria-current={page === 'appearance' ? 'page' : undefined} aria-controls={`pane-${page}`}>
+          <span class={`category-icon category-${page}`}><SFSymbol name={symbol}/></span>{label}
+        </button>
+      )}
+    </nav>
+    <p class="settings-empty" role="status" hidden>一致する項目がありません</p>
+  </aside>
+
+  <div class="settings-main">
+    <header class="settings-toolbar" data-drag>
+      <button type="button" id="settings-mobile-menu" aria-label="設定項目を表示" title="設定項目を表示" aria-expanded="false" aria-controls="settings-sections"><SFSymbol name="sidebar.left"/></button>
+      <div class="history-control" aria-label="表示履歴">
+        <button type="button" data-settings-back aria-label="前の設定項目に戻る" title="戻る" disabled><SFSymbol name="chevron.left"/></button>
+        <button type="button" data-settings-forward aria-label="次の設定項目に進む" title="進む" disabled><SFSymbol name="chevron.right"/></button>
+      </div>
+      <h2 id="settings-page-name" tabindex="-1">外観</h2>
+    </header>
+
+    <div class="settings-scroll">
+      <section id="pane-appearance" data-settings-pane="appearance" aria-label="外観">
+        <div class="settings-group">
+          <div class="settings-row mode-row">
+            <span id="mode-label">外観モード</span>
+            <div class="choices modes" role="radiogroup" aria-labelledby="mode-label">
+              {appearances.map(([value, label]) => <label>
+                <input type="radio" name="theme" value={value} checked={value === 'system'} />
+                <img class="mode-sample" src={`/desktop-icons/appearance-${value === 'system' ? 'auto' : value}.png`} width="67" height="44" alt=""/>
+                <span>{label}</span>
+              </label>)}
+            </div>
+          </div>
+          <div class="settings-row glass-row">
+            <label for="settings-glass">Liquid Glass</label>
+            <div class="glass-control">
+              <div class="glass-preview" aria-hidden="true"><span><SFSymbol name="magnifyingglass"/>検索</span></div>
+              <div class="range-control">
+                <input type="range" name="glass" id="settings-glass" aria-label="Liquid Glassの色合い" min="0" max="100" value="35" />
+                <div><span>クリア</span><span>色合い調整</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <h3>テーマ</h3>
+        <div class="settings-group">
+          <div class="settings-row color-row">
+            <span id="accent-label">カラー</span>
+            <div class="choices swatches" role="radiogroup" aria-labelledby="accent-label">
+              {accents.map(([value, label, swatch]) => <label title={label}>
+                <input type="radio" name="accent" value={value} aria-label={label} checked={value === 'blue'} />
+                <span class="swatch" style={`--swatch:${swatch}`} aria-hidden="true"><SFSymbol name="checkmark"/></span>
+              </label>)}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="pane-wallpaper" data-settings-pane="wallpaper" aria-label="壁紙" hidden>
+        <div class="current-wallpaper settings-group">
+          <div class="wall-photo current-photo" aria-hidden="true"></div>
+          <div class="current-label"><small>現在の壁紙</small>{wallpapers.map(([value, label]) => <strong class={`name-${value}`}>{label}</strong>)}</div>
+        </div>
+        <h3 id="landscape-label">風景</h3>
+        <div class="choices landscapes" role="radiogroup" aria-labelledby="landscape-label">
+          {wallpapers.map(([value, label]) => <label>
+            <input type="radio" name="wallpaper" value={value} checked={value === 'coast'} />
+            <span class={`wall-photo ${value}`} aria-hidden="true"></span><span>{label}</span>
+          </label>)}
+        </div>
+      </section>
+
+      <section id="pane-dock" data-settings-pane="dock" aria-label="デスクトップとDock" hidden>
+        <h3>Dock</h3>
+        <div class="settings-group">
+          <div class="settings-row">
+            <label for="settings-dock-size">サイズ</label>
+            <div class="range-control">
+              <input id="settings-dock-size" type="range" name="dockSize" min="36" max="64" value="54"/>
+              <div><span>小</span><span>大</span></div>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label for="settings-dock-mag">拡大</label>
+            <div class="range-control">
+              <input id="settings-dock-mag" type="range" name="dockMagnification" min="0" max="100" value="45"/>
+              <div><span>オフ</span><span>大</span></div>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label for="settings-minimize-effect">ウインドウをしまうときのエフェクト</label>
+            <select id="settings-minimize-effect" name="minimizeEffect">
+              <option value="genie">ジニーエフェクト</option>
+              <option value="scale">スケールエフェクト</option>
+            </select>
+          </div>
+          <label class="settings-row switch-row"><span>ウインドウをアプリケーションアイコンにしまう</span>
+            <input type="checkbox" name="minimizeToApp"/>
+          </label>
+          <label class="settings-row switch-row"><span>起動済みのアプリケーションにインジケータを表示</span>
+            <input type="checkbox" name="indicators" checked/>
+          </label>
+        </div>
+      </section>
+    </div>
+  </div>
+</form>
+
+<script>
+  const settings = document.querySelector<HTMLFormElement>('#desktop-settings')!;
+  const search = settings.querySelector<HTMLInputElement>('#settings-search')!;
+  const pages = [...settings.querySelectorAll<HTMLButtonElement>('[data-settings-page]')];
+  const panes = [...settings.querySelectorAll<HTMLElement>('[data-settings-pane]')];
+  const title = settings.querySelector<HTMLElement>('#settings-page-name')!;
+  const sidebar = settings.querySelector<HTMLButtonElement>('#settings-mobile-menu')!;
+  const back = settings.querySelector<HTMLButtonElement>('[data-settings-back]')!;
+  const forward = settings.querySelector<HTMLButtonElement>('[data-settings-forward]')!;
+  const trail = ['appearance'];
+  let position = 0;
+
+  function showSidebar(open: boolean) {
+    settings.toggleAttribute('data-menu-open', open);
+    sidebar.setAttribute('aria-expanded', String(open));
+    if (open) search.focus();
+  }
+  function showPage() {
+    const page = trail[position];
+    for (const button of pages) {
+      if (button.dataset.settingsPage === page) {
+        button.setAttribute('aria-current', 'page');
+        title.textContent = button.textContent.trim();
+      } else button.removeAttribute('aria-current');
+    }
+    for (const pane of panes) pane.hidden = pane.dataset.settingsPane !== page;
+    settings.querySelector('.settings-scroll')!.scrollTop = 0;
+    showSidebar(false);
+    back.disabled = position === 0;
+    forward.disabled = position === trail.length - 1;
+    title.focus({ preventScroll: true });
+  }
+  for (const button of pages) button.addEventListener('click', () => {
+    const page = button.dataset.settingsPage!;
+    if (trail[position] !== page) {
+      trail.splice(++position, trail.length, page);
+    }
+    showPage();
+  });
+  back.addEventListener('click', () => { if (position > 0) { position--; showPage(); } });
+  forward.addEventListener('click', () => { if (position < trail.length - 1) { position++; showPage(); } });
+  sidebar.addEventListener('click', () => showSidebar(!settings.hasAttribute('data-menu-open')));
+  search.addEventListener('input', () => {
+    const query = search.value.trim().toLocaleLowerCase();
+    for (const button of pages) button.hidden = !(button.textContent + ' ' + button.dataset.keywords).toLocaleLowerCase().includes(query);
+    settings.querySelector<HTMLElement>('.settings-empty')!.hidden = pages.some(button => !button.hidden);
+  });
+  settings.addEventListener('submit', e => {
+    e.preventDefault();
+    if (document.activeElement === search) pages.find(button => !button.hidden)?.click();
+  });
+  settings.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !settings.hasAttribute('data-menu-open')) return;
+    e.preventDefault();
+    showSidebar(false);
+    sidebar.focus();
+  });
+</script>
+
+<style>
+  #desktop-settings { --surface: color-mix(in srgb, var(--panel) 73%, var(--inset)); --group: color-mix(in srgb, var(--ink) 3.6%, var(--surface)); display: grid; grid-template-columns: 206px minmax(0, 1fr); color: var(--ink); font-size: 13px; line-height: 1.4; min-height: 0; height: 100%; }
+  :global(#settings > .window-content) { container-type: inline-size; overflow: hidden; }
+  .settings-sidebar { min-width: 0; padding: 54px 10px 12px; background: color-mix(in srgb,var(--glass-paint) 70%,transparent); border-right: 1px solid var(--line); overflow-y: auto; }
+  .settings-search { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; background: color-mix(in srgb, var(--ink) 6%, transparent); border: 1px solid var(--line); border-radius: 9px; box-shadow: inset 0 1px 2px #00000009; }
+  .settings-search:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .settings-search :global(.sf-symbol) { color: var(--secondary); width: 15px; height: 15px; }
+  .settings-search input { min-width: 0; width: 100%; padding: 0; outline: none; }
+  .settings-profile { display: flex; align-items: center; gap: 9px; margin: 10px 0 14px; padding: 5px; border-radius: 8px; }
+  .settings-profile:hover, .settings-sidebar button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .settings-profile img { width: 36px; height: 36px; border-radius: 50%; }
+  .settings-profile span, .current-label { display: grid; }
+  .settings-profile strong { font-size: 14px; font-weight: 600; }
+  .settings-profile small, .current-label small { color: var(--secondary); font-size: 11px; }
+  .settings-sidebar nav { display: grid; gap: 2px; }
+  .settings-sidebar nav button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 31px; text-align: start; padding: 4px 7px; border-radius: 8px; }
+  .settings-sidebar [aria-current] { background: color-mix(in srgb, var(--ink) 11%, transparent); font-weight: 550; }
+  :global(#settings[data-front]) .settings-sidebar [aria-current] { color: white; background: color-mix(in srgb,var(--accent) 77%,#003871); }
+  .category-icon { color: #fff; width: 21px; height: 21px; flex: none; display: grid; place-items: center; border-radius: 5px; box-shadow: inset 0 1px 1px #fff5, inset 0 0 0 1px #0001; }
+  .category-icon :global(.sf-symbol) { width: 15px; height: 15px; }
+  .category-dock { background: linear-gradient(#35496d,#1c2d47); }
+  .category-appearance { background: linear-gradient(#557486,#23445f); }
+  .category-wallpaper { background: linear-gradient(145deg,#49c7ef,#3478da); }
+  .settings-empty { padding: 8px; font-size: 12px; color: var(--secondary); }
+  .settings-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
+  .settings-toolbar { display: flex; align-items: center; flex: none; gap: 12px; min-height: 54px; padding: 6px 16px; user-select: none; touch-action: none; }
+  .settings-toolbar h2 { font-size: 16px; font-weight: 650; }
+  .settings-toolbar h2:focus { outline: none; }
+  .history-control, #settings-mobile-menu { display: inline-flex; align-items: center; justify-content: center; height: 32px; border-radius: 99px; background: var(--control); border: 1px solid var(--line); box-shadow: 0 1px 3px #0001,inset 0 1px #ffffff1c; }
+  .history-control button, #settings-mobile-menu { display: grid; place-items: center; width: 34px; height: 30px; border-radius: inherit; }
+  .history-control button + button { position: relative; }
+  .history-control button + button::before { content: ''; position: absolute; left: 0; height: 15px; width: 1px; background: var(--line); }
+  .history-control button:disabled :global(.sf-symbol) { opacity: .3; }
+  .history-control button:enabled:hover, #settings-mobile-menu:hover { background: var(--inset); }
+  .history-control :global(.sf-symbol) { width: 15px; height: 15px; }
+  #settings-mobile-menu { display: none; border-radius: 9px; }
+  .settings-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 20px 24px; overscroll-behavior: contain; }
+  .settings-scroll h3 { font-weight: 600; font-size: 13px; margin: 22px 0 8px 2px; }
+  .settings-scroll section > h3:first-child { margin-top: 0; }
+  .settings-group { background: var(--group); border: 1px solid var(--line); border-radius: 10px; padding: 0 13px; }
+  .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding-block: 12px; }
+  .settings-row + .settings-row { border-top: 1px solid var(--line); }
+  .choices { display: flex; align-items: center; }
+  .choices label { position: relative; display: grid; justify-items: center; gap: 5px; cursor: pointer; color: var(--ink); }
+  .choices input { position: absolute; top: 5px; width: 1px; height: 1px; opacity: 0; }
+  .choices input:checked + :is(span,img) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .choices input:focus-visible + :is(span,img) { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .modes { gap: 10px; padding: 2px; }
+  .modes label, .landscapes label { font-size: 11px; }
+  .mode-sample { display: block; width: clamp(54px,9cqw,67px); height: auto; aspect-ratio: 67 / 44; border-radius: 6px; }
+  .mode-row, .glass-row { align-items: start; }
+  .glass-control { width: min(66%, 284px); }
+  .glass-preview, .wall-photo::before { background: #557789 var(--wallpaper-image) center / cover; }
+  .glass-preview { aspect-ratio: 1.8; display: grid; align-items: start; justify-items: end; padding: 8px; border-radius: 6px; border: 1px solid var(--line); margin-bottom: 8px; }
+  .glass-preview span:not(:global(.sf-symbol)) { display: flex; align-items: center; gap: 5px; width: 72%; padding: 4px 9px; font-size: 11px; color: white; text-shadow: 0 1px 3px #000c; border-radius: 999px; border: 1px solid #ffffff83; background: rgb(29 48 61 / calc(.1 + var(--glass-tint,.35) * .69)); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); box-shadow: 0 2px 6px #182c4059, inset 0 1px #ffffff50; }
+  .glass-preview :global(.sf-symbol) { width: 12px; height: 12px; }
+  .range-control { width: min(62%, 204px); }
+  .glass-control .range-control { width: 100%; }
+  .range-control input { appearance: none; display: block; width: 100%; height: 22px; cursor: pointer; background: transparent; accent-color: var(--accent); }
+  #settings-glass { --fill: calc(var(--glass-tint,.35) * 100%); }
+  #settings-dock-mag { --fill: calc(var(--dock-mag,.45) * 100%); }
+  #settings-minimize-effect { flex-shrink: 0; max-width: 52%; padding: 3px 4px; border-radius: 5px; background-color: var(--control); color: var(--ink); border: 1px solid var(--line); font: inherit; }
+  #settings-dock-size { --fill: calc((var(--dock-size,54px) - 36px) / 28px * 100%); }
+  .range-control input::-webkit-slider-runnable-track { height: 5px; border-radius: 4px; background-color: color-mix(in srgb,var(--ink) 20%,var(--surface)); background-image: linear-gradient(to right,var(--accent) var(--fill),color-mix(in srgb,var(--ink) 20%,var(--surface)) var(--fill)); }
+  .range-control input::-moz-range-track { height: 5px; border-radius: 4px; background: color-mix(in srgb,var(--ink) 20%,var(--surface)); }
+  .range-control input::-moz-range-progress { height: 5px; border-radius: 4px; background: var(--accent); }
+  .range-control input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border-radius: 50%; background: #fff; border: 1px solid #0002; box-shadow: 0 1px 3px #0003; }
+  .range-control input::-moz-range-thumb { width: 17px; height: 17px; border-radius: 50%; background: white; border: 1px solid #0002; box-shadow: 0 1px 3px #0003; }
+  .range-control div { display: flex; justify-content: space-between; color: var(--secondary); font-size: 11px; }
+  .swatches { gap: 1px; flex-wrap: wrap; justify-content: end; }
+  .swatches label { padding: 5px 4px; }
+  .swatch { display: grid; place-items: center; width: 20px; height: 20px; background: var(--swatch); border-radius: 50%; border: 1px solid #0002; box-shadow: inset 0 1px 0 #ffffff45; }
+  .swatch :global(.sf-symbol) { width: 11px; height: 11px; color: #17191c; opacity: 0; }
+  .swatches input:checked + .swatch :global(.sf-symbol) { opacity: 1; }
+  .current-wallpaper { display: flex; align-items: center; gap: 15px; padding: 12px; }
+  .wall-photo { position: relative; display: block; overflow: hidden; width: 100%; aspect-ratio: 1.7; border-radius: 7px; border: 1px solid var(--line); }
+  .wall-photo::before { content: ''; display: block; position: absolute; inset: 0; }
+  .current-photo { width: 45%; }
+  .current-label strong { font-size: 17px; line-height: 1.5; }
+  .current-label strong:not(.name-coast) { display: none; }
+  .dusk::before, :global([data-wallpaper="dusk"]) .current-photo::before { filter: var(--dusk-filter); }
+  .graphite::before, :global([data-wallpaper="graphite"]) .current-photo::before { filter: var(--graphite-filter); }
+  :global([data-wallpaper="dusk"]) .name-coast, :global([data-wallpaper="graphite"]) .name-coast { display: none; }
+  :global([data-wallpaper="dusk"]) .current-label .name-dusk, :global([data-wallpaper="graphite"]) .current-label .name-graphite { display: block; }
+  .landscapes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; padding: 4px; }
+  .switch-row { cursor: pointer; }
+  .switch-row input { appearance: none; position: relative; flex: none; width: 33px; height: 20px; border-radius: 99px; background: color-mix(in srgb,var(--ink) 23%,var(--surface)); box-shadow: inset 0 0 0 1px #0002; cursor: pointer; }
+  .switch-row input::after { position: absolute; content: ''; width: 16px; height: 16px; inset: 2px auto auto 2px; border-radius: 50%; background: white; box-shadow: 0 1px 3px #0004; }
+  .switch-row input:checked { background: var(--accent); }
+  .switch-row input:checked::after { translate: 13px 0; }
+
+  @container (max-width: 605px) {
+    #desktop-settings { grid-template-columns: minmax(0,1fr); position: relative; }
+    .settings-sidebar { display: none; }
+    #settings-mobile-menu { display: grid; flex: none; }
+    .settings-toolbar { padding-left: 88px; gap: 8px; }
+    .settings-toolbar h2 { font-size: 14px; }
+    .history-control button { width: 26px; }
+    #desktop-settings[data-menu-open] .settings-sidebar { display: block; position: absolute; z-index: 1; inset: 54px 0 0; padding: 8px 14px; background: var(--surface); border-right: 0; }
+    #desktop-settings[data-menu-open] .settings-scroll { visibility: hidden; }
+    .settings-sidebar nav button { min-height: 40px; }
+    .settings-scroll { padding: 6px 12px 16px; }
+  }
+  @container (max-width: 395px) {
+    .settings-toolbar { padding-left: 84px; gap: 6px; }
+    .history-control button { width: 24px; }
+    .mode-row, .glass-row, .color-row { flex-direction: column; align-items: start; gap: 8px; }
+    .glass-control, .modes { width: 100%; }
+    .glass-preview { aspect-ratio: 2.6; }
+    .modes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+    .mode-sample { width: 100%; }
+    .swatches { justify-content: start; }
+    .swatches label { padding: 4px; }
+  }
+  @media (forced-colors: active) {
+    .choices input:checked + :is(span,img) { outline-color: Highlight; }
+    .choices input:focus-visible + :is(span,img) { outline-color: CanvasText; }
+    .switch-row input, .range-control input { appearance: auto; }
+    .switch-row input::after { display: none; }
+    .swatch, .category-icon { forced-color-adjust: none; }
+  }
+</style>

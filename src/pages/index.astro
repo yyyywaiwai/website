@@ -1,22 +1,33 @@
 ---
-import { outlineButton } from '@/components/ui/button';
-import { GitHubLogoIcon } from '@radix-ui/react-icons';
 import Projects from '@/components/Projects.astro';
 import Music from '@/components/Music.astro';
-import rickroll from '@/assets/rickroll-roll.gif';
+import AboutMac from '@/components/AboutMac.astro';
+import DesktopSettings from '@/components/DesktopSettings.astro';
+import PreferencesBoot from '@/components/PreferencesBoot.astro';
+import DesktopIcon from '@/components/DesktopIcon.astro';
+import GlassFilters from '@/components/GlassFilters.astro';
+import DesktopWindow from '@/components/DesktopWindow.astro';
+import SFSymbol from '@/components/SFSymbol.astro';
 import '@/index.css';
 
 const description = 'iMonsをはじめ、iOSアプリやWebツールを趣味で作るyyyywaiwaiのポートフォリオ。';
+const apps = [
+  { id: 'projects', icon: 'finder', label: 'Finder' },
+  { id: 'about', icon: 'about', label: 'このサイトについて' },
+  { id: 'music', icon: 'music', label: 'ミュージック' },
+  { id: 'settings', icon: 'settings', label: 'システム設定' },
+] as const;
 ---
-
 <!doctype html>
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <PreferencesBoot />
     <meta name="generator" content={Astro.generator} />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8f9f6" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#191d1a" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#cedfe8" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#24282c" />
+    <link rel="preload" as="image" href="/wallpaper-coast.webp" />
     <link rel="icon" type="image/jpeg" href="/icon.jpg" />
     <link rel="canonical" href="https://yyyywaiwai.com/" />
     <title>yyyywaiwai | Personal Lab</title>
@@ -32,97 +43,83 @@ const description = 'iMonsをはじめ、iOSアプリやWebツールを趣味で
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:creator" content="@yyyyyy_public" />
   </head>
-  <body id="top">
-    <a class="skip-link" href="#main-content">本文へ移動</a>
-    <header class="site-header">
-      <div class="page-width header-inner">
-        <div class="brand">
-          <button id="avatar-button" class="avatar-button" aria-label="アバター。押すとちょっとしたお楽しみ" title="押してみて" data-rickroll={rickroll.src}>
-            <img src="/icon.jpg" alt="" width="34" height="34" />
-          </button>
-          <a href="#top">yyyywaiwai<span class="brand-note"> / personal lab</span></a>
-        </div>
-        <nav aria-label="メインナビゲーション">
-          <a href="#about" data-nav="about" aria-current="location">About</a>
-          <a href="#projects" data-nav="projects">Projects</a>
-          <a href="#music" data-nav="music">Music</a>
-        </nav>
-        <a class:list={[outlineButton, 'header-github']} href="https://github.com/yyyywaiwai" target="_blank" rel="noopener noreferrer"><GitHubLogoIcon aria-hidden="true" />GitHub</a>
+  <body>
+    <GlassFilters />
+    <div class="wallpaper" aria-hidden="true"></div>
+    <a class="skip-link" href="#projects" data-open="projects">プロジェクト一覧へ移動</a>
+    <header class="menu-bar">
+      <nav class="app-menus" aria-label="メニューバー">
+        <details class="menu">
+          <summary class="apple-mark" aria-label="アップルメニュー">
+            <SFSymbol name="apple.logo" />
+          </summary>
+          <div class="menu-pop"><a href="#about" data-open="about">このサイトについて</a><hr/><a href="#settings" data-open="settings">システム設定…</a></div>
+        </details>
+        <details class="menu">
+          <summary class="active-app" id="active-app">Finder</summary>
+          <div class="menu-pop"><a href="#about" data-open="about">yyyywaiwaiについて</a><a href="#projects" data-open="projects">プロジェクトを開く</a></div>
+        </details>
+        <details class="menu compact-menu">
+          <summary>ファイル</summary>
+          <div class="menu-pop"><a href="#projects" data-open="projects">Finderを開く</a><div data-finder-menu hidden><button data-finder-command="open">開く<kbd>⌘O</kbd></button></div><button data-menu-action="search">プロジェクトを検索…</button><hr/><button data-menu-action="close">ウインドウを閉じる</button></div>
+        </details>
+        <details class="menu compact-menu">
+          <summary>表示</summary>
+          <div class="menu-pop">
+            <div data-finder-menu hidden>
+              {Object.entries({ grid: 'アイコン', list: 'リスト', columns: 'カラム', gallery: 'ギャラリー' }).map(([mode, label], i) => <button data-finder-mode={mode} aria-pressed="false"><SFSymbol name="checkmark" />{label}<kbd>⌘{i + 1}</kbd></button>)}<hr/>
+            </div>
+            <button data-menu-action="zoom">ウインドウを拡大・元に戻す</button><a href="#settings" data-open="settings">表示設定…</a>
+          </div>
+        </details>
+        <details class="menu compact-menu">
+          <summary>移動</summary>
+          <div class="menu-pop"><div data-finder-menu hidden><button data-finder-command="back">戻る<kbd>⌘[</kbd></button><button data-finder-command="forward">進む<kbd>⌘]</kbd></button><button data-finder-command="parent">上のフォルダ<kbd>⌘↑</kbd></button><hr/></div>{apps.map(app => <a href={'#' + app.id} data-open={app.id}>{app.label}</a>)}</div>
+        </details>
+        <details class="menu compact-menu">
+          <summary>ウインドウ</summary>
+          <div class="menu-pop"><button data-menu-action="minimize">Dockにしまう</button><button data-menu-action="grow">サイズを大きく</button><button data-menu-action="shrink">サイズを小さく</button><hr/>{apps.map(app => <a href={'#' + app.id} data-open={app.id}>{app.label}</a>)}</div>
+        </details>
+      </nav>
+      <div class="menu-extras">
+        <span class="online-icon" role="img" aria-label="オンライン" title="オンライン">
+          <SFSymbol name="wifi" />
+        </span>
+        <button data-menu-action="search" title="プロジェクトを検索" aria-label="プロジェクトを検索"><SFSymbol name="magnifyingglass" /></button>
+        <a href="#settings" data-open="settings" title="表示設定" aria-label="表示設定を開く">
+          <SFSymbol name="switch.2" />
+        </a>
+        <time id="menu-clock"></time>
       </div>
     </header>
-
-    <main id="main-content" class="page-width" tabindex="-1">
-      <section id="about" class="hero" aria-labelledby="hero-title">
-        <div class="hero-copy">
-          <h1 id="hero-title">yyyywaiwai<span class="name-period">.</span></h1>
-          <p class="hero-description">「こんなのがあったら」と思うiOSアプリやWebツールを、<br />趣味で少しずつ作っています。</p>
-          <div class="hero-actions">
-            <a class={outlineButton} href="#projects">つくったものを見る</a>
-            <a class={outlineButton} href="https://discord.com/invite/DfRhN8uFjX" target="_blank" rel="noopener noreferrer">Discordに参加</a>
-          </div>
-        </div>
-        <figure class="hero-portrait">
-          <img src="/icon.jpg" alt="yyyywaiwaiのプロフィール写真。お皿にのったパンケーキ。" width="399" height="399" fetchpriority="high" />
-        </figure>
-      </section>
-
-      <Projects />
-      <Music />
-
-      <section class="contact-section" aria-labelledby="contact-title">
-        <div><h2 id="contact-title">つくったものの話や雑談</h2></div>
-        <a class={outlineButton} href="https://discord.com/invite/DfRhN8uFjX" target="_blank" rel="noopener noreferrer">Discordに参加</a>
-      </section>
+    <main id="desktop-space" class="desktop-space" aria-label="デスクトップ">
+      <h1 class="sr-only">yyyywaiwaiのデスクトップ</h1>
+      <nav class="desktop-files" aria-label="デスクトップの項目">
+        <a href="#about" data-open="about"><DesktopIcon name="drive" /><span>yyyywaiwai</span></a>
+        <a href="#projects" data-open="projects"><DesktopIcon name="folder" /><span>プロジェクト</span></a>
+      </nav>
+      <DesktopWindow id="projects" title="Finder"><Projects /></DesktopWindow>
+      <DesktopWindow id="about" title="このサイトについて"><AboutMac /></DesktopWindow>
+      <DesktopWindow id="settings" title="システム設定"><DesktopSettings /></DesktopWindow>
+      <DesktopWindow id="music" title="ミュージック"><Music /></DesktopWindow>
     </main>
-
-    <footer class="page-width site-footer">
-      <div><a class="footer-brand" href="#top">yyyywaiwai<span class="name-period">.</span></a></div>
-      <div class="footer-right">
-        <nav aria-label="ソーシャルリンク">
-          <a class={outlineButton} href="https://github.com/yyyywaiwai" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a class={outlineButton} href="https://x.com/yyyyyy_public" target="_blank" rel="noopener noreferrer">X</a>
-          <a class={outlineButton} href="#top">トップへ</a>
-        </nav>
-        <p>© {new Date().getFullYear()} yyyywaiwai</p>
-      </div>
-    </footer>
-
+    <nav id="dock" class="dock" aria-label="Dock">
+      {apps.map(app => <a href={'#' + app.id} data-open={app.id} aria-label={app.label} data-running={app.id === 'projects' ? '' : undefined}><span class="dock-tip">{app.label}</span><DesktopIcon name={app.icon} /></a>)}
+      <span class="dock-divider" aria-hidden="true"></span>
+      <a href="https://github.com/yyyywaiwai" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><span class="dock-tip">GitHub</span><DesktopIcon name="github" /></a>
+    </nav>
+    <noscript>
+      <style is:inline>
+        body { overflow: auto; height: auto; } .desktop-space { position: relative; inset: auto; padding: 16px; }
+        .mac-window, .mac-window[hidden], #projects { display: flex !important; position: relative; inset: auto; transform: none; width: 100%; height: auto; max-width: 1024px; margin: 0 auto 16px; overflow: visible; }
+        .mac-window .window-content { overflow: visible; }
+        #settings[hidden] { display: none !important; }
+        #project-browser .finder-layout, #project-browser { height: auto; }
+        .mac-window .traffic-lights, .desktop-files, .menu-bar, .dock, #settings { display: none; }
+      </style>
+    </noscript>
     <script>
-      const avatar = document.querySelector<HTMLButtonElement>('#avatar-button');
-      const portrait = avatar?.querySelector('img');
-      if (avatar && portrait) {
-        let timer: number;
-        const original = portrait.src;
-        avatar.addEventListener('click', () => {
-          window.clearTimeout(timer);
-          const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          portrait.src = !reduced && avatar.dataset.rickroll ? avatar.dataset.rickroll : original;
-          avatar.title = 'You just got rickrolled!';
-          avatar.classList.add('is-surprised');
-          timer = window.setTimeout(() => {
-            portrait.src = original;
-            avatar.title = '押してみて';
-            avatar.classList.remove('is-surprised');
-          }, reduced ? 1500 : 3000);
-        });
-      }
-
-      if ('IntersectionObserver' in window) {
-        const links = document.querySelectorAll<HTMLAnchorElement>('[data-nav]');
-        const observer = new IntersectionObserver((entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            for (const link of links) {
-              if (link.dataset.nav === entry.target.id) link.setAttribute('aria-current', 'location');
-              else link.removeAttribute('aria-current');
-            }
-          }
-        }, { rootMargin: '-20% 0px -55% 0px' });
-        for (const id of ['about', 'projects', 'music']) {
-          const section = document.getElementById(id);
-          if (section) observer.observe(section);
-        }
-      }
+      import '@/scripts/desktop';
     </script>
   </body>
 </html>

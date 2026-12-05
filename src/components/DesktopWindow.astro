@@ -1,0 +1,18 @@
+---
+interface Props { id: string; title: string; }
+const { id, title } = Astro.props;
+const finder = id === 'projects';
+const sidebarWindow = finder || id === 'settings';
+---
+<section id={id} data-window data-app={title} class="mac-window" aria-label={title} tabindex="-1" hidden={!finder} data-front={finder ? '' : undefined}>
+  <div class:list={['window-bar', { 'sidebar-bar': sidebarWindow, 'about-bar': id === 'about' }]} data-drag>
+    <div class="traffic-lights" aria-label="ウインドウの操作">
+      <button type="button" data-win-action="close" title="閉じる" aria-label={title + 'を閉じる'}><span>×</span></button>
+      <button type="button" data-win-action="minimize" title="しまう" aria-label={title + 'をDockにしまう'}><span>−</span></button>
+      <button type="button" data-win-action="zoom" title="拡大・元に戻す" aria-label={title + 'を拡大・元に戻す'} aria-pressed="false"><span>⤢</span></button>
+    </div>
+    {!sidebarWindow && id !== 'about' && <h2>{title}</h2>}
+  </div>
+  <div class="window-content"><slot /></div>
+  {['n','s','e','w','ne','nw','se','sw'].map(edge => <span data-resize={edge} aria-hidden="true" style={`cursor: ${edge}-resize`}></span>)}
+</section>

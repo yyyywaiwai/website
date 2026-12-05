@@ -1,0 +1,14 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'img'> {
+  name: 'finder' | 'about' | 'music' | 'settings' | 'github' | 'folder' | 'drive';
+}
+const { name, class: className, ...attrs } = Astro.props;
+const darkIcon = ['finder', 'about', 'music', 'settings'].includes(name);
+---
+<img {...attrs} class:list={['desktop-icon', className]} data-dark-icon={darkIcon ? '' : undefined} style={darkIcon ? `--dark-icon: url('/desktop-icons/${name}-dark.png')` : undefined} src={`/desktop-icons/${name}.${name === 'github' ? 'svg' : 'png'}`} width="64" height="64" alt="" aria-hidden="true" draggable="false" />
+
+<style>
+  :global(html[data-theme="dark"]) img[data-dark-icon] { content: var(--dark-icon); }
+</style>

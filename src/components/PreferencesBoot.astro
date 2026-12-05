@@ -1,0 +1,56 @@
+<script is:inline>
+  (() => {
+    const choices = {
+      theme: ['system', 'light', 'dark'],
+      accent: ['blue', 'multi', 'purple', 'pink', 'red', 'orange', 'yellow', 'green', 'graphite'],
+      wallpaper: ['coast', 'dusk', 'graphite'],
+      indicators: ['true', 'false'],
+      minimizeEffect: ['genie', 'scale'],
+      minimizeToApp: ['false', 'true'],
+    };
+    const ranges = { glass: [0, 100, 35], dockSize: [36, 64, 54], dockMagnification: [0, 100, 45] };
+    const current = {};
+    const root = document.documentElement;
+    const os = matchMedia('(prefers-color-scheme: dark)');
+    function apply(key, value) {
+      if (Object.hasOwn(ranges, key)) {
+        const [min, max, fallback] = ranges[key];
+        const n = Number(value);
+        value = String(/^\d+$/.test(value) && n >= min && n <= max ? n : fallback);
+        if (key === 'dockSize') root.style.setProperty('--dock-size', value + 'px');
+        else root.style.setProperty(key === 'glass' ? '--glass-tint' : '--dock-mag', String(Number(value) / 100));
+      } else if (!choices[key].includes(value)) value = choices[key][0];
+      current[key] = value;
+      root.dataset[key] = key === 'theme' && value === 'system' ? (os.matches ? 'dark' : 'light') : value;
+      if (key === 'theme') document.dispatchEvent(new Event('desktop-themechange'));
+    }
+    for (const key of [...Object.keys(choices), ...Object.keys(ranges)]) {
+      let saved;
+      try { saved = localStorage.getItem('desktop.' + key); } catch { /* Browser storage may be disabled. */ }
+      apply(key, saved);
+    }
+    os.addEventListener('change', () => {
+      if (current.theme === 'system') apply('theme', 'system');
+    });
+    document.addEventListener('DOMContentLoaded', () => {
+      const form = document.getElementById('desktop-settings');
+      if (!form) return;
+      for (const input of form.querySelectorAll('input[name], select[name]')) {
+        if (!Object.hasOwn(current, input.name)) continue;
+        if (input.type === 'radio') input.checked = current[input.name] === input.value;
+        else if (input.type === 'checkbox') input.checked = current[input.name] === 'true';
+        else input.value = current[input.name];
+      }
+      const update = ({ target, type }) => {
+        if ((!(target instanceof HTMLInputElement) && !(target instanceof HTMLSelectElement)) || !Object.hasOwn(current, target.name)) return;
+        const value = target.type === 'checkbox' ? String(target.checked) : target.value;
+        if (current[target.name] !== value) apply(target.name, value);
+        if (type === 'change') {
+          try { localStorage.setItem('desktop.' + target.name, current[target.name]); } catch { /* Keep the setting for this visit. */ }
+        }
+      };
+      form.addEventListener('input', update);
+      form.addEventListener('change', update);
+    }, { once: true });
+  })();
+</script>
