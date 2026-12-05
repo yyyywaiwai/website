@@ -42,7 +42,7 @@ test('Static page preserves metadata, project cards, and accessible links', () =
     assert.ok(articles[index].includes(`href="${url}"`), `Project link: ${title}`);
     if (title === 'AirQuickApp') assert.ok(articles[index].includes('href="https://airquick.yyyywaiwai.com/support/#app"'), 'AirQuickApp guide link');
     assert.ok(articles[index].includes('data-slot="card"'), 'Uses shadcn Card');
-    assert.ok(articles[index].includes('data-slot="badge"'), 'Uses shadcn Badge');
+    assert.match(articles[index], /<h3\b[^>]*>[^<]+<\/h3>\s*<p class="project-tags">[^<]+ \/ [^<]+<\/p>/, 'Platform and technology follow the project name');
   }
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
   assert.equal(new Set(ids).size, ids.length, 'IDs are unique');

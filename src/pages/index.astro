@@ -1,6 +1,6 @@
 ---
-import { buttonVariants } from '@/components/ui/button';
-import { ArrowRightIcon, ArrowTopRightIcon, ArrowUpIcon, GitHubLogoIcon } from '@radix-ui/react-icons';
+import { outlineButton } from '@/components/ui/button';
+import { GitHubLogoIcon } from '@radix-ui/react-icons';
 import Projects from '@/components/Projects.astro';
 import Music from '@/components/Music.astro';
 import rickroll from '@/assets/rickroll-roll.gif';
@@ -47,7 +47,7 @@ const description = 'iMonsをはじめ、iOSアプリやWebツールを趣味で
           <a href="#projects" data-nav="projects">Projects</a>
           <a href="#music" data-nav="music">Music</a>
         </nav>
-        <a class="header-github" href="https://github.com/yyyywaiwai" target="_blank" rel="noopener noreferrer"><GitHubLogoIcon aria-hidden="true" />GitHub<ArrowTopRightIcon aria-hidden="true" /></a>
+        <a class:list={[outlineButton, 'header-github']} href="https://github.com/yyyywaiwai" target="_blank" rel="noopener noreferrer"><GitHubLogoIcon aria-hidden="true" />GitHub</a>
       </div>
     </header>
 
@@ -57,8 +57,8 @@ const description = 'iMonsをはじめ、iOSアプリやWebツールを趣味で
           <h1 id="hero-title">yyyywaiwai<span class="name-period">.</span></h1>
           <p class="hero-description">「こんなのがあったら」と思うiOSアプリやWebツールを、<br />趣味で少しずつ作っています。</p>
           <div class="hero-actions">
-            <a class={buttonVariants({ size: 'lg' })} href="#projects">つくったものを見る<ArrowRightIcon aria-hidden="true" /></a>
-            <a class={buttonVariants({ variant: 'ghost', size: 'lg' })} href="https://discord.com/invite/DfRhN8uFjX" target="_blank" rel="noopener noreferrer">Discordに参加<ArrowTopRightIcon aria-hidden="true" /></a>
+            <a class={outlineButton} href="#projects">つくったものを見る</a>
+            <a class={outlineButton} href="https://discord.com/invite/DfRhN8uFjX" target="_blank" rel="noopener noreferrer">Discordに参加</a>
           </div>
         </div>
         <figure class="hero-portrait">
@@ -71,7 +71,7 @@ const description = 'iMonsをはじめ、iOSアプリやWebツールを趣味で
 
       <section class="contact-section" aria-labelledby="contact-title">
         <div><h2 id="contact-title">つくったものの話や雑談</h2></div>
-        <a class={buttonVariants({ variant: 'outline', size: 'lg' })} href="https://discord.com/invite/DfRhN8uFjX" target="_blank" rel="noopener noreferrer">Discordに参加<ArrowTopRightIcon aria-hidden="true" /></a>
+        <a class={outlineButton} href="https://discord.com/invite/DfRhN8uFjX" target="_blank" rel="noopener noreferrer">Discordに参加</a>
       </section>
     </main>
 
@@ -79,9 +79,9 @@ const description = 'iMonsをはじめ、iOSアプリやWebツールを趣味で
       <div><a class="footer-brand" href="#top">yyyywaiwai<span class="name-period">.</span></a></div>
       <div class="footer-right">
         <nav aria-label="ソーシャルリンク">
-          <a href="https://github.com/yyyywaiwai" target="_blank" rel="noopener noreferrer">GitHub<ArrowTopRightIcon aria-hidden="true" /></a>
-          <a href="https://x.com/yyyyyy_public" target="_blank" rel="noopener noreferrer">X<ArrowTopRightIcon aria-hidden="true" /></a>
-          <a href="#top">トップへ<ArrowUpIcon aria-hidden="true" /></a>
+          <a class={outlineButton} href="https://github.com/yyyywaiwai" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a class={outlineButton} href="https://x.com/yyyyyy_public" target="_blank" rel="noopener noreferrer">X</a>
+          <a class={outlineButton} href="#top">トップへ</a>
         </nav>
         <p>© {new Date().getFullYear()} yyyywaiwai</p>
       </div>

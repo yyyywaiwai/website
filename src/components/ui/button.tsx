@@ -60,4 +60,6 @@ function Button({
   )
 }
 
-export { Button, buttonVariants }
+const outlineButton = buttonVariants({ variant: "outline", className: "action-button" })
+
+export { Button, buttonVariants, outlineButton }

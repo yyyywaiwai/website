@@ -1,6 +1,6 @@
 # yyyywaiwai / personal lab
 
-Astro で静的生成する個人ポートフォリオ。shadcn/ui の Button・Badge・Card と Tailwind CSS を使っています。
+Astro で静的生成する個人ポートフォリオ。shadcn/ui の Button・Card と Tailwind CSS を使っています。
 
 ## 開発
 
