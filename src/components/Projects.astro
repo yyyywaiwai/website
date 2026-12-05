@@ -67,7 +67,7 @@ const filters = ['iOS', 'macOS', 'Tweak'] as const;
             <button type="button" role="menuitem" class="finder-phone-command" id="finder-phone-new-tab"><SFSymbol name="plus" /><span>新規タブ</span></button>
           </div>
         </div>
-        <button type="button" class="finder-tool finder-preview-tool" id="finder-preview-toggle" aria-label="プレビュー" aria-controls="project-preview" aria-pressed="true" title="プレビュー"><SFSymbol name="sidebar.right" /></button>
+        <button type="button" class="finder-tool finder-preview-tool" id="finder-preview-toggle" hidden aria-label="プレビュー" aria-controls="project-preview" aria-pressed="true" title="プレビュー"><SFSymbol name="sidebar.right" /></button>
         <button type="button" class="finder-tool" id="finder-search-toggle" data-finder-search aria-label="検索" aria-controls="finder-searchbar" aria-expanded="false" title="検索"><SFSymbol name="magnifyingglass" /></button>
       </header>
       <div id="finder-tabbar" class="finder-tabbar" hidden>
@@ -81,21 +81,21 @@ const filters = ['iOS', 'macOS', 'Tweak'] as const;
       <div class="finder-workspace" id="finder-workspace">
         <div class="finder-directory">
           <div class="finder-folder-heading"><span id="finder-folder-icon" aria-hidden="true"><DesktopIcon name="folder" loading="lazy" /></span><span id="finder-folder-name">アプリとツール</span></div>
-          <div class="finder-file-header" aria-hidden="true"><span>名前</span><span class="head-platform">環境</span><span class="head-kind">種類</span><span class="head-comment">コメント</span></div>
+          <div class="finder-file-header" aria-hidden="true"><span>名前</span><span class="head-comment">概要</span><span class="head-links">リンク</span></div>
           <div id="finder-gallery" hidden></div>
-          <button id="finder-gallery-open" type="button" hidden>開く</button>
+          <button id="finder-gallery-open" type="button" hidden>作品を開く</button>
           <div class="finder-file-area">
             <div id="project-list" data-layout="list">
               {projects.map((project, index) => <ProjectCard {...project} index={index} />)}
             </div>
-            <div id="finder-files" aria-label="フォルダのファイル" hidden></div>
           </div>
           <p id="finder-empty" hidden>一致するプロジェクトがありません。</p>
         </div>
-        <div id="finder-preview-splitter" role="separator" tabindex="0" aria-orientation="vertical"
+        <section id="finder-detail" tabindex="-1" aria-label="作品の詳細" hidden></section>
+        <div id="finder-preview-splitter" hidden role="separator" tabindex="0" aria-orientation="vertical"
           aria-label="プレビューの幅" aria-controls="project-preview" aria-valuenow="300"
           title="ドラッグまたは左右キーで幅を変更。ダブルクリックまたはEnterで標準幅に戻す"></div>
-        <aside id="project-preview" aria-label="選択したプロジェクトのプレビュー"></aside>
+        <aside id="project-preview" hidden aria-label="選択したプロジェクトのプレビュー"></aside>
       </div>
       <footer class="finder-footer">
         <nav class="finder-path" aria-label="フォルダのパス">
@@ -106,7 +106,7 @@ const filters = ['iOS', 'macOS', 'Tweak'] as const;
     </div>
   </div>
   <dialog id="finder-readme" aria-labelledby="readme-title">
-    <header><h3 id="readme-title">概要.txt</h3><button type="button" aria-label="プレビューを閉じる"><SFSymbol name="xmark" /></button></header>
+    <header><h3 id="readme-title">クイックルック</h3><button type="button" aria-label="プレビューを閉じる"><SFSymbol name="xmark" /></button></header>
     <div id="readme-art" hidden></div><p></p>
   </dialog>
 </section>

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { linksByProject } from './project-links.mjs';
 
 const output = new URL('../dist/', import.meta.url);
 assert.ok(existsSync(new URL('index.html', output)), 'Run npm run build before npm test');
@@ -11,7 +12,7 @@ const attributes = (tag) => Object.fromEntries(
 );
 const tags = (name) => [...html.matchAll(new RegExp(`<${name}\\b(?:"[^"]*"|'[^']*'|[^'">])*>`, 'g'))].map((match) => attributes(match[0]));
 
-test('Static desktop preserves metadata, accessible project files, and external links', () => {
+test('Static desktop preserves metadata, accessible project details, and external links', () => {
   assert.match(html, /<html lang="ja">/);
   assert.match(html, /<title>yyyywaiwai \| Personal Lab<\/title>/);
   assert.equal([...html.matchAll(/<h1\b/g)].length, 1);
@@ -25,23 +26,21 @@ test('Static desktop preserves metadata, accessible project files, and external 
   assert.equal(metadata['twitter:card'], 'summary');
   assert.equal(tags('link').find((tag) => tag.rel === 'canonical')?.href, 'https://yyyywaiwai.com/');
 
-  const projects = [
-    ['iMons', 'https://imons.yyyywaiwai.com/'],
-    ['MioWidget', 'https://apps.apple.com/jp/app/miowidget/id6758489056'],
-    ['Airlift Browser', 'https://github.com/yyyywaiwai/airliftbrowser'],
-    ['DeviceHubEnabler', 'https://github.com/yyyywaiwai/DeviceHubEnabler'],
-    ['AirQuickApp', 'https://apps.apple.com/us/app/airquickapp/id6831516280'],
-    ['AirQuickTweak', 'https://airquick.yyyywaiwai.com/support/#tweak'],
-  ];
   const articles = [...html.matchAll(/<article\b[\s\S]*?<\/article>/g)].map((match) => match[0]);
-  assert.equal(articles.length, projects.length);
-  for (const [index, [title, url]] of projects.entries()) {
-    assert.ok(articles[index].replaceAll('<wbr>', '').includes(`<h3>${title}</h3>`), `Project title: ${title}`);
-    assert.ok(articles[index].includes(`href="${url}"`), `Project link: ${title}`);
-    if (title === 'AirQuickApp') assert.ok(articles[index].includes('href="https://airquick.yyyywaiwai.com/support/#app"'), 'AirQuickApp guide link');
-    assert.match(articles[index], /<details\b[\s\S]*?<summary\b/, 'Each file can be opened without JavaScript');
-    assert.match(articles[index], /<img\b[^>]*alt="[^"]+"/, 'Each file has a labeled preview');
+  assert.equal(articles.length, linksByProject.size);
+  for (const article of articles) {
+    const title = article.match(/\bdata-id="([^"]+)"/)?.[1];
+    assert.ok(linksByProject.has(title), 'Each article is a real portfolio project');
+    assert.ok(article.replaceAll('<wbr>', '').includes(`<h3>${title}</h3>`), `Project title: ${title}`);
+    const details = article.match(/<details\b[\s\S]*?<\/details>/)?.[0] ?? '';
+    const hrefs = fragment => [...fragment.matchAll(/<a\b[^>]*?\shref="([^"]+)"/g)].map(match => match[1]);
+    assert.deepEqual(hrefs(details), [], 'Opening a native disclosure does not create a second set of links');
+    assert.deepEqual(hrefs(article.replace(details, '')), linksByProject.get(title), `Direct links also exist outside the disclosure: ${title}`);
+    assert.match(article, /<details\b[\s\S]*?<summary\b/, 'Each project can be opened without JavaScript');
+    assert.match(article, /<img\b[^>]*alt="[^"]+"/, 'Each project has a labeled preview');
   }
+  assert.deepEqual(articles.map(article => article.match(/\bdata-id="([^"]+)"/)?.[1]), [...linksByProject.keys()], 'All projects are present in portfolio order');
+  assert.doesNotMatch(html, /id="finder-files"|\bdata-(?:file-link|image-file|child)\b|概要\.txt|\.webloc\b/, 'The portfolio does not manufacture files to represent descriptions, images, or destinations');
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
   assert.equal(new Set(ids).size, ids.length, 'IDs are unique');
   for (const link of tags('a')) {

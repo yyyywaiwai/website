@@ -18,21 +18,13 @@ interface Props {
 }
 const { title, description, image, icon = image, siteUrl, sourceUrl, guideUrl, siteLabel, tags, kind, index } = Astro.props;
 const titleParts = title.split(/(?<=[a-z])(?=[A-Z])/);
+const links = [[siteUrl, siteLabel], [guideUrl, '使い方を見る'], [sourceUrl, 'ソースコード']] as const;
 const showsIcon = icon === image && image.width === image.height;
-const files = [
-  { name: '概要.txt', url: '', kind: 'テキスト書類' },
-  { name: (showsIcon ? 'アイコン.' : '画面.') + image.format, url: '', kind: '画像' },
-  ...[
-    { name: siteLabel.replace(/(?:で|を)見る$/, '') + '.webloc', url: siteUrl },
-    { name: '使い方.webloc', url: guideUrl },
-    { name: 'ソースコード.webloc', url: sourceUrl },
-  ].filter(file => file.url).map(file => ({ ...file, kind: 'Webリンク' })),
-];
 ---
 
-<article class="project-entry" data-id={title} data-tags={tags.join(' ')} data-dimensions={`${image.width} × ${image.height}ピクセル`}>
+<article class="project-entry" data-id={title} data-tags={tags.join(' ')}>
   <button type="button" class="file-disclosure" data-expand aria-label={`${title}を展開`} aria-expanded="false"><SFSymbol name="chevron.right" class="file-chevron" /></button>
-  <details name="project-files" open={index === 0}>
+  <details name="project-files">
     <summary data-pick aria-label={`${title}の詳細`} aria-describedby={`project-comment-${index}`}>
       <span class="file-name"><Image src={icon} class:list={['project-icon', { 'screen-icon': icon.width !== icon.height }]} width={64} height={64} widths={[32, 64, 128]} sizes="64px" fit="cover" alt="" draggable="false" /><strong>{titleParts.map((part, i) => <>{i > 0 && <wbr />}{part}</>)}</strong></span>
       <span class="file-platform">{tags[0]}</span>
@@ -40,29 +32,18 @@ const files = [
       <span class="file-comment" id={`project-comment-${index}`}>{description}</span>
     </summary>
     <div class="project-info">
-      <div class:list={['info-art', { 'app-art': showsIcon }]}>
-        <Image src={image} alt={`${title}の${showsIcon ? 'アイコン' : '画面'}`} widths={[144, 288, 480, 640]} sizes="(max-width: 680px) 68px, 280px" loading="lazy" decoding="async" />
-      </div>
       <h3>{titleParts.map((part, i) => <>{i > 0 && <wbr />}{part}</>)}</h3>
       <p class="project-tags">{tags.join(' / ')}</p>
       <p class="info-description">{description}</p>
-      <div class="info-links">
-        <a href={siteUrl} target="_blank" rel="noopener noreferrer">{siteLabel}<SFSymbol name="arrow.up.right" /></a>
-        {guideUrl && <a href={guideUrl} target="_blank" rel="noopener noreferrer">使い方を見る<SFSymbol name="arrow.up.right" /></a>}
-        {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer">ソースコード<SFSymbol name="arrow.up.right" /></a>}
+      <div class:list={['info-art', { 'app-art': showsIcon }]}>
+        <Image src={image} alt={`${title}の${showsIcon ? 'アイコン' : '画面'}`} widths={[144, 288, 480, 640]} sizes="(max-width: 600px) 85vw, 320px" loading="lazy" decoding="async" />
       </div>
     </div>
   </details>
+  <div class="row-links" role="group" aria-label={`${title}のリンク`}>
+    {links.map(([url, label]) => url && <a href={url} aria-label={`${label}：${title}（新しいタブ）`} target="_blank" rel="noopener noreferrer">
+      <span>{label.replace(/(?:で|を)見る$/, '')}<span class="link-verb">{label.match(/(?:で|を)見る$/)?.[0]}</span></span><SFSymbol name="arrow.up.right" />
+    </a>)}
+  </div>
   <div class="folder-children" hidden></div>
-  <template class="folder-contents">
-    {files.map(file => {
-      const Tag = file.url ? 'a' : 'button';
-      return <div class="finder-child" data-child={file.name} data-project={title}>
-        <Tag {...(file.url ? { href: file.url, target: '_blank', rel: 'noopener noreferrer', 'data-file-link': true } : { type: 'button', ...(file.kind === '画像' ? { 'data-image-file': true } : { 'data-readme': true }) })}>
-          <span class="child-name">{file.kind === '画像' ? <Image src={image} widths={[48, 128]} sizes="48px" loading="lazy" alt="" /> : <SFSymbol name={file.url ? 'link' : 'doc.text'} />}<strong>{file.name}</strong></span>
-          <span class="file-platform">{tags[0]}</span><span class="file-kind">{file.kind}</span>
-        </Tag>
-      </div>
-    })}
-  </template>
 </article>

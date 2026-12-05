@@ -71,14 +71,16 @@ function syncFinderMenu(menu: HTMLDetailsElement) {
   if (!group) return;
   group.hidden = front()?.id !== 'projects';
   if (group.hidden) return;
+  const { canOpen, folder, view } = document.querySelector<HTMLElement>('#project-browser')!.dataset;
   for (const button of group.querySelectorAll<HTMLButtonElement>('[data-finder-command]')) {
     const cmd = button.dataset.finderCommand!;
-    if (cmd === 'open') button.disabled = document.querySelector<HTMLElement>('#project-browser')!.dataset.canOpen !== 'true';
-    else if (cmd === 'parent') button.disabled = !document.querySelector<HTMLElement>('#project-browser')!.dataset.folder;
+    if (cmd === 'open') button.disabled = canOpen !== 'true';
+    else if (cmd === 'parent') button.disabled = !folder;
     else button.disabled = document.querySelector<HTMLButtonElement>(finderTargets[cmd])!.disabled;
   }
-  for (const button of group.querySelectorAll<HTMLElement>('[data-finder-mode]')) {
-    button.setAttribute('aria-pressed', String(document.querySelector<HTMLElement>('#project-list')!.dataset.layout === button.dataset.finderMode));
+  for (const button of group.querySelectorAll<HTMLButtonElement>('[data-finder-mode]')) {
+    button.disabled = Boolean(folder);
+    button.setAttribute('aria-pressed', String(view === button.dataset.finderMode));
   }
 }
 for (const menu of menus) {

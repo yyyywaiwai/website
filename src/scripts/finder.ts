@@ -2,31 +2,30 @@ import { phone } from '@/lib/phone';
 
 const finder = document.querySelector<HTMLElement>('#project-browser')!;
 const el = <T extends HTMLElement = HTMLElement>(id: string) => finder.querySelector<T>('#' + id)!;
-const list = el('project-list'), files = el('finder-files'), preview = el('project-preview'), gallery = el('finder-gallery');
+const list = el('project-list'), detail = el('finder-detail'), preview = el('project-preview'), gallery = el('finder-gallery');
+const directory = list.closest<HTMLElement>('.finder-directory')!;
+const workspace = el('finder-workspace'), splitter = el('finder-preview-splitter');
 const search = el<HTMLInputElement>('finder-search'), searchBar = el('finder-searchbar');
 const viewToggle = el<HTMLButtonElement>('finder-view-toggle'), menu = el('finder-view-menu');
+const previewToggle = el<HTMLButtonElement>('finder-preview-toggle');
 const sidebarToggle = el('finder-sidebar-toggle'), searchToggle = el('finder-search-toggle');
 const back = el<HTMLButtonElement>('finder-back'), forward = el<HTMLButtonElement>('finder-forward');
 const readme = el<HTMLDialogElement>('finder-readme');
 const folders = [...list.querySelectorAll<HTMLElement>('.project-entry')];
 const byName = new Map(folders.map(row => [row.dataset.id!, row]));
-const folderIcon = el('finder-folder-icon'), rootIcon = folderIcon.firstElementChild!;
 const filters = [...finder.querySelectorAll<HTMLButtonElement>('[data-filter]')];
 const viewButtons = [...menu.querySelectorAll<HTMLButtonElement>('[data-view]')];
 const views = viewButtons.map(button => button.dataset.view!);
-type Place = { filter: string; folder: string; project: string; file: string; query: string; scroll?: number };
+type Place = { filter: string; folder: string; project: string; query: string; scroll?: number; stripScroll?: number };
 type Tab = { id: number; locations: Place[]; cursor: number; view: string; expanded: Set<string>; searchOpen: boolean; previewOpen: boolean };
-const initial: Place = { filter: 'all', folder: '', project: folders[0].dataset.id!, file: '', query: '' };
+const initial: Place = { filter: 'all', folder: '', project: folders[0].dataset.id!, query: '' };
 let tab: Tab = { id: 1, locations: [initial], cursor: 0, view: 'list', expanded: new Set(), searchOpen: false, previewOpen: true };
 const tabs = [tab];
 let nextId = 2;
 const here = () => tab.locations[tab.cursor];
 const inputTarget = (target: Element | null) => target?.closest('input,textarea,[contenteditable="true"]');
-const template = (name: string) => byName.get(name)?.querySelector<HTMLTemplateElement>('.folder-contents')!.content;
-const readFile = (project: string, file: string) =>
-  [...(template(project)?.querySelectorAll<HTMLElement>('[data-child]') ?? [])].find(row => row.dataset.child === file);
-const projectInfo = (name: string) => byName.get(name)?.querySelector<HTMLElement>('.project-info');
-const visibleRows = () => [...finder.querySelectorAll<HTMLElement>('[data-pick],[data-child] > :is(a,button)')].filter(row => row.getClientRects().length > 0);
+const projectInfo = (name: string) => byName.get(name)?.querySelector<HTMLElement>('details > .project-info');
+const visibleRows = () => [...list.querySelectorAll<HTMLElement>('[data-pick]')].filter(row => row.getClientRects().length > 0);
 const closeSidebar = () => {
   finder.classList.remove('sidebar-open');
   sidebarToggle.setAttribute('aria-expanded', 'false');
@@ -36,16 +35,24 @@ function closeMenu(focus = false) {
   viewToggle.setAttribute('aria-expanded', 'false');
   if (focus) viewToggle.focus();
 }
-function focusFile() {
-  const s = here();
+function focusSelection() {
+  if (here().folder) { detail.focus({preventScroll: true}); return; }
   const rows = visibleRows();
-  (rows.find(r => s.file ? r.parentElement?.dataset.child === s.file && r.parentElement?.dataset.project === s.project : r.closest<HTMLElement>('[data-id]')?.dataset.id === s.project) ?? rows[0])?.focus({preventScroll: true});
+  (rows.find(r => r.closest<HTMLElement>('[data-id]')?.dataset.id === here().project) ?? rows[0] ?? searchToggle).focus({preventScroll: true});
 }
-function childrenInto(target: HTMLElement, name: string) {
+function showInfo(target: HTMLElement, name: string) {
   if (target.dataset.owner === name) return;
   target.dataset.owner = name;
-  const contents = template(name);
-  target.replaceChildren(...(contents ? [contents.cloneNode(true)] : []));
+  const info = projectInfo(name);
+  target.replaceChildren();
+  if (!info) return;
+  const copy = info.cloneNode(true) as HTMLElement;
+  if (target === detail || target === preview) {
+    const links = byName.get(name)!.querySelector('.row-links')!.cloneNode(true) as HTMLElement;
+    links.className = 'info-links';
+    copy.querySelector('.info-art')!.before(links);
+  }
+  target.append(copy);
 }
 const tabList = el('finder-tabs');
 function syncTabs() {
@@ -75,7 +82,7 @@ function render() {
   searchToggle.setAttribute('aria-expanded', String(tab.searchOpen));
   if (search.value !== s.query) search.value = s.query;
   finder.classList.toggle('preview-off', !tab.previewOpen);
-  el('finder-preview-toggle').setAttribute('aria-pressed', String(tab.previewOpen));
+  previewToggle.setAttribute('aria-pressed', String(tab.previewOpen));
   const q = s.query.trim().toLowerCase();
   const matches = folders.filter(row => {
     const tags = row.dataset.tags!.split(' ');
@@ -84,163 +91,128 @@ function render() {
   });
   if (!s.folder && !matches.some(r => r.dataset.id === s.project)) {
     s.project = matches[0]?.dataset.id ?? '';
-    s.file = '';
   }
-  const columnMode = view === 'columns';
+  const inDetail = Boolean(s.folder);
   finder.dataset.view = view;
   finder.dataset.folder = s.folder;
   list.dataset.layout = view;
-  list.hidden = Boolean(s.folder) && !columnMode;
-  files.hidden = !s.folder && !columnMode;
-  childrenInto(files, s.folder || (columnMode ? s.project : ''));
-  const children = [...files.querySelectorAll<HTMLElement>('[data-child]')].filter(row => {
-    row.hidden = Boolean(s.folder && q && !row.textContent!.toLowerCase().includes(q));
-    return !row.hidden;
-  });
-  if (s.folder && s.file && !children.some(row => row.dataset.child === s.file)) s.file = '';
+  directory.hidden = inDetail;
+  detail.hidden = !inDetail;
+  const hasPreview = !inDetail && view !== 'list';
+  preview.hidden = splitter.hidden = previewToggle.hidden = !hasPreview;
+  viewToggle.disabled = inDetail && !phone.matches;
+  if (inDetail) detail.setAttribute('aria-label', s.folder + 'の詳細');
+  showInfo(detail, s.folder);
   for (const row of folders) {
     const name = row.dataset.id!, active = s.project === name;
-    const marked = active && (!s.file || columnMode);
-    row.classList.toggle('file-selected', marked);
+    row.classList.toggle('file-selected', active);
     const pick = row.querySelector<HTMLElement>('[data-pick]')!;
     pick.setAttribute('role', 'button');
-    pick.setAttribute('aria-pressed', String(marked));
-    pick.setAttribute('aria-controls', 'project-preview');
+    pick.setAttribute('aria-pressed', String(active));
+    pick.setAttribute('aria-controls', hasPreview ? 'project-preview finder-detail' : 'finder-detail');
     const open = !s.folder && view === 'list' && tab.expanded.has(name);
     const disclosure = row.querySelector<HTMLButtonElement>('[data-expand]')!;
     disclosure.setAttribute('aria-expanded', String(open));
     disclosure.setAttribute('aria-label', name + (open ? 'をたたむ' : 'を展開'));
     const tree = row.querySelector<HTMLElement>('.folder-children')!;
     tree.hidden = !open;
-    if (open) childrenInto(tree, name);
-  }
-  for (const child of finder.querySelectorAll<HTMLElement>('[data-child]')) {
-    const active = child.dataset.project === s.project && child.dataset.child === s.file;
-    child.classList.toggle('file-selected', active);
-    child.firstElementChild!.setAttribute(child.querySelector('a') ? 'aria-current' : 'aria-pressed', String(active));
+    showInfo(tree, open ? name : '');
   }
   for (const btn of filters) btn.setAttribute('aria-pressed', String(btn.dataset.filter === s.filter));
-  for (const btn of viewButtons) btn.setAttribute('aria-checked', String(btn.dataset.view === view));
+  for (const btn of viewButtons) {
+    btn.disabled = inDetail;
+    btn.setAttribute('aria-checked', String(btn.dataset.view === view));
+  }
   viewToggle.setAttribute('aria-label', '表示方法：' + viewButtons.find(b => b.dataset.view === view)!.querySelector('span:not([aria-hidden])')!.textContent);
   for (const icon of viewToggle.querySelectorAll<HTMLElement>('[data-view-symbol]')) icon.hidden = icon.dataset.viewSymbol !== view;
   const parent = s.filter === 'all' ? 'プロジェクト' : s.filter;
   el('finder-title').textContent = s.folder || parent;
   el('finder-folder-name').textContent = s.folder || (s.filter === 'all' ? 'アプリとツール' : s.filter + 'のプロジェクト');
-  if (folderIcon.dataset.owner !== s.folder) {
-    folderIcon.replaceChildren(s.folder ? byName.get(s.folder)!.querySelector('.project-icon')!.cloneNode() : rootIcon);
-    folderIcon.dataset.owner = s.folder;
-  }
   const crumb = el('finder-current-crumb');
   crumb.hidden = !s.folder;
   crumb.lastElementChild!.textContent = s.folder;
   el('finder-path-folder').textContent = parent;
-  const count = s.folder ? children.length : matches.length;
-  el('finder-count').textContent = count + (count && (s.file || (!s.folder && s.project)) ? '項目中の1項目を選択' : '項目');
+  const count = matches.length;
+  el('finder-count').hidden = inDetail;
+  el('finder-count').textContent = count + (s.project && count ? '項目中の1項目を選択' : '項目');
   el('finder-empty').hidden = count !== 0;
-  back.disabled = tab.cursor === 0 && !(phone.matches && s.folder);
+  back.disabled = tab.cursor === 0 && !(phone.matches && inDetail);
   forward.disabled = tab.cursor === tab.locations.length - 1;
   el('finder-phone-forward').hidden = forward.disabled;
-  finder.dataset.canOpen = String(Boolean(s.file || (s.project && !s.folder)));
-  const galleryAction = el<HTMLButtonElement>('finder-gallery-open');
-  galleryAction.hidden = !phone.matches || view !== 'gallery' || !count || finder.dataset.canOpen !== 'true';
-  galleryAction.textContent = !s.file ? 'フォルダを開く' : readFile(s.project, s.file)?.querySelector('a') ? 'Webサイトを開く' : 'プレビューを開く';
-  const info = projectInfo(s.project);
-  const child = s.file ? readFile(s.project, s.file) : undefined;
-  gallery.hidden = view !== 'gallery';
-  gallery.replaceChildren();
-  preview.replaceChildren();
-  if (!info || !count) return;
-  if (!child || (phone.matches && s.folder && view !== 'gallery')) {
-    preview.append(info.cloneNode(true));
-    if (!gallery.hidden) gallery.append(info.querySelector('img')!.cloneNode(), info.querySelector('h3')!.cloneNode(true));
-  } else {
-    const isImage = !!child.querySelector('[data-image-file]');
-    const icon = isImage ? info.querySelector('img')! : child.querySelector('.sf-symbol')!;
-    const heading = document.createElement('h3');
-    heading.textContent = s.file;
-    const content = document.createElement('div');
-    content.className = 'project-info file-info';
-    const art = document.createElement('div');
-    art.className = 'info-art';
-    art.append(icon.cloneNode(true));
-    const description = document.createElement('p');
-    description.className = 'info-description';
-    const link = child.querySelector<HTMLAnchorElement>('a');
-    description.textContent = link ? link.href : isImage ? byName.get(s.project)!.dataset.dimensions! : info.querySelector('.info-description')!.textContent;
-    content.append(art, heading, description);
-    const action = link ? document.createElement('a') : document.createElement('button');
-    if (link && action instanceof HTMLAnchorElement) {
-      action.href = link.href; action.target = '_blank'; action.rel = 'noopener noreferrer';
-      action.textContent = 'Webサイトを開く';
-    } else { action.textContent = isImage ? '画像を開く' : '書類を開く'; action.addEventListener('click', openSelected); }
-    const links = document.createElement('div');
-    links.className = 'info-links';
-    links.append(action); content.append(links); preview.append(content);
-    if (!gallery.hidden) gallery.append(icon.cloneNode(true), heading.cloneNode(true));
+  finder.dataset.canOpen = String(Boolean(s.project && !inDetail));
+  const visibleGallery = !inDetail && view === 'gallery' && Boolean(s.project);
+  el('finder-gallery-open').hidden = !phone.matches || !visibleGallery;
+  gallery.hidden = !visibleGallery;
+  const galleryName = visibleGallery ? s.project : '';
+  if (gallery.dataset.owner !== galleryName) {
+    gallery.dataset.owner = galleryName;
+    const info = projectInfo(galleryName);
+    gallery.replaceChildren(...(info ? [info.querySelector('img')!.cloneNode(), info.querySelector('h3')!.cloneNode(true)] : []));
   }
+  showInfo(preview, hasPreview ? s.project : '');
 }
-function select(project: string, file = '') {
-  if (tab.view === 'columns' && here().folder) here().folder = project;
-  if (here().project === project && here().file === file) return;
-  here().project = project; here().file = file;
+function select(project: string) {
+  if (here().project === project) return;
+  here().project = project;
   render();
 }
-const savePhoneScroll = () => { if (phone.matches) here().scroll = el('finder-workspace').scrollTop; };
-const restorePhoneScroll = () => { if (phone.matches) el('finder-workspace').scrollTop = here().scroll ?? 0; };
+function scroller() {
+  const pane = here().folder ? detail : directory;
+  return ['auto', 'scroll'].includes(getComputedStyle(pane).overflowY) ? pane : workspace;
+}
+function saveScroll() {
+  here().scroll = scroller().scrollTop;
+  here().stripScroll = list.scrollLeft;
+}
+function restoreScroll() {
+  scroller().scrollTop = here().scroll ?? 0;
+  list.scrollLeft = here().stripScroll ?? 0;
+}
 function visit(filter: string, folder: string, project = folder || here().project) {
   const s = here();
   if (s.folder === folder && s.filter === filter && !s.query) return;
-  savePhoneScroll();
-  tab.locations.splice(++tab.cursor, Infinity, { filter, folder, project, file: '', query: '' });
+  saveScroll();
+  tab.locations.splice(++tab.cursor, Infinity, { filter, folder, project, query: '' });
+  tab.searchOpen = false;
   search.value = '';
-  render(); restorePhoneScroll(); focusFile();
+  render(); restoreScroll(); focusSelection();
 }
 function travel(step: number) {
   if (!tab.locations[tab.cursor + step]) return;
-  savePhoneScroll();
+  saveScroll();
   tab.cursor += step;
   search.value = here().query;
   tab.searchOpen = Boolean(here().query);
-  render(); restorePhoneScroll(); focusFile();
+  render(); restoreScroll(); focusSelection();
 }
 function parentFolder() {
-  const s = here();
-  if (s.folder) visit(s.filter, '', s.folder);
+  const s = here(), previous = tab.locations[tab.cursor - 1];
+  if (!s.folder) return;
+  if (previous && !previous.folder && previous.filter === s.filter) travel(-1);
+  else visit(s.filter, '', s.folder);
 }
 function openSelected() {
-  const { project, file, folder, filter } = here();
-  if (!project) return;
-  if (!file && !folder) { visit(filter, project); return; }
-  if (!file) return;
-  const link = readFile(project, file)?.querySelector<HTMLAnchorElement>('a');
-  if (link) window.open(link.href, '_blank', 'noopener,noreferrer');
-  else quickLook();
+  const { project, folder, filter } = here();
+  if (project && !folder) visit(filter, project);
 }
 function quickLook() {
-  const {project, file} = here();
-  const info = projectInfo(project);
+  const info = projectInfo(here().project);
   if (!info) return;
-  const child = file ? readFile(project, file) : null;
-  const isImage = !!child?.querySelector('[data-image-file]');
+  el('readme-title').textContent = here().project;
   const art = el('readme-art');
-  el('readme-title').textContent = file ? project + ' ／ ' + file : project;
-  art.hidden = !!file && !isImage;
-  art.replaceChildren(...(art.hidden ? [] : [info.querySelector('img')!.cloneNode()]));
-  readme.querySelector('p')!.textContent = child?.querySelector('a')?.href
-    ?? (isImage ? byName.get(project)!.dataset.dimensions! : info.querySelector('.info-description')!.textContent);
+  art.hidden = false;
+  art.replaceChildren(info.querySelector('img')!.cloneNode());
+  readme.querySelector('p')!.textContent = info.querySelector('.info-description')!.textContent;
   if (!readme.open) readme.showModal();
 }
 function setView(value: string) {
-  if (!views.includes(value)) return;
+  if (here().folder || !views.includes(value)) return;
   tab.view = value;
-  // A file selected in a column or an expanded tree stays reachable in a flat view.
-  if (!here().folder && here().file && value !== 'columns' && !(value === 'list' && tab.expanded.has(here().project))) {
-    here().folder = here().project;
-  }
   closeMenu();
   render();
 }
 function setSearch(open: boolean) {
+  if (open && here().folder) visit(here().filter, '', here().project);
   tab.searchOpen = open;
   searchBar.hidden = !open;
   searchToggle.setAttribute('aria-expanded', String(open));
@@ -249,22 +221,17 @@ function setSearch(open: boolean) {
 }
 function expand(name: string, open: boolean) {
   if (open) tab.expanded.add(name); else tab.expanded.delete(name);
-  if (here().project === name && here().file) here().file = '';
   render();
 }
 function locate(target: Element) {
-  const row = target.closest<HTMLElement>('[data-child]');
-  if (row) return { project: row.dataset.project!, file: row.dataset.child! };
-  const pick = target.closest('[data-pick]')?.closest<HTMLElement>('.project-entry');
-  return pick ? { project: pick.dataset.id!, file: '' } : null;
+  return target.closest('[data-pick]')?.closest<HTMLElement>('.project-entry')?.dataset.id;
 }
-function pickKey(target: Element) { const item = locate(target); if (item) select(item.project, item.file); }
-function inspectTouch(item: { project: string; file: string }) {
-  held = true; select(item.project, item.file);
+function inspectTouch(project: string) {
+  held = true; select(project);
   if (phone.matches) quickLook();
 }
 
-// A tap opens a file; holding a row lets touch users inspect it without leaving the folder.
+// A tap opens a project; holding a row lets touch users inspect it from the list.
 let holdTimer = 0, held = false;
 finder.addEventListener('pointerdown', e => {
   clearTimeout(holdTimer); held = false;
@@ -291,7 +258,7 @@ finder.addEventListener('click', event => {
   if (held) { held = false; event.preventDefault(); return; }
   if (t.closest('a') && (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)) return;
   event.preventDefault();
-  select(item.project, item.file);
+  select(item);
   if (event.detail === 0 || (window.matchMedia('(pointer: coarse)').matches && !(phone.matches && tab.view === 'gallery'))) openSelected();
 });
 finder.addEventListener('dblclick', event => {
@@ -319,14 +286,15 @@ sidebarToggle.addEventListener('click', () => {
 viewToggle.addEventListener('click', () => {
   if (!menu.hidden) { closeMenu(true); return; }
   menu.hidden = false; viewToggle.setAttribute('aria-expanded', 'true');
-  viewButtons.find(b => b.dataset.view === tab.view)!.focus();
+  const current = viewButtons.find(button => !button.disabled && button.dataset.view === tab.view);
+  (current ?? menu.querySelector<HTMLButtonElement>('button:not(:disabled):not([hidden])'))?.focus();
 });
 for (const btn of viewButtons) btn.addEventListener('click', () => { setView(btn.dataset.view!); viewToggle.focus(); });
 menu.addEventListener('keydown', e => {
   const delta = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
   if (delta) {
     e.preventDefault(); e.stopPropagation();
-    const actions = [...menu.querySelectorAll('button')].filter(btn => btn.getClientRects().length);
+    const actions = [...menu.querySelectorAll('button')].filter(btn => !btn.disabled && btn.getClientRects().length);
     actions[(actions.indexOf(document.activeElement as HTMLButtonElement) + delta + actions.length) % actions.length].focus();
   }
 });
@@ -337,11 +305,10 @@ document.addEventListener('finder:view', e => { if (e instanceof CustomEvent && 
 searchToggle.addEventListener('click', () => setSearch(searchBar.hidden));
 el('finder-end-search').addEventListener('click', () => setSearch(false));
 search.addEventListener('input', () => { here().query = search.value; render(); });
-el('finder-preview-toggle').addEventListener('click', () => {
+previewToggle.addEventListener('click', () => {
   tab.previewOpen = !tab.previewOpen;
   render();
 });
-const workspace = el('finder-workspace'), splitter = el('finder-preview-splitter');
 const splitStyle = getComputedStyle(workspace);
 const minPreview = parseFloat(splitStyle.getPropertyValue('--preview-min'));
 const minDirectory = parseFloat(splitStyle.getPropertyValue('--directory-min'));
@@ -382,7 +349,7 @@ const splitObserver = new ResizeObserver(() => {
 splitObserver.observe(workspace);
 splitObserver.observe(preview);
 readme.querySelector('button')!.addEventListener('click', () => readme.close());
-readme.addEventListener('close', focusFile);
+readme.addEventListener('close', focusSelection);
 readme.addEventListener('keydown', e => {
   if (e.key !== ' ' || e.metaKey || e.ctrlKey || e.altKey) return;
   e.preventDefault();
@@ -410,35 +377,28 @@ document.addEventListener('keydown', e => {
   const item = locate(target);
   if (e.key === ' ' && (item || (finder.dataset.canOpen === 'true' && (target === document.body || target === finder.closest('[data-window]'))))) {
     e.preventDefault();
-    if (!e.repeat) { if (item) select(item.project, item.file); quickLook(); }
+    if (!e.repeat) { if (item) select(item); quickLook(); }
     return;
   }
+  if (!item && target === detail && tab.view === 'columns' && e.key === 'ArrowLeft') { e.preventDefault(); parentFolder(); return; }
   if (!item) return;
-  if (e.key === 'Enter') { e.preventDefault(); pickKey(target); openSelected(); return; }
-  if (tab.view === 'list' && !here().folder && !item.file && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-    e.preventDefault(); expand(item.project, e.key === 'ArrowRight'); return;
+  if (e.key === 'Enter') { e.preventDefault(); select(item); openSelected(); return; }
+  if (tab.view === 'list' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    e.preventDefault(); expand(item, e.key === 'ArrowRight'); return;
   }
-  if (tab.view === 'columns' && ['ArrowLeft','ArrowRight'].includes(e.key)) {
-    e.preventDefault();
-    if (e.key === 'ArrowRight' && !item.file) {
-      select(item.project);
-      const next = files.querySelector<HTMLElement>('[data-child]:not([hidden])');
-      if (next) { select(item.project, next.dataset.child); focusFile(); }
-    } else if (e.key === 'ArrowLeft' && item.file) {
-      select(item.project); byName.get(item.project)?.querySelector<HTMLElement>('[data-pick]')?.focus();
-    }
-    return;
+  if (tab.view === 'columns' && e.key === 'ArrowRight') {
+    e.preventDefault(); select(item); openSelected(); return;
   }
-  const rows = visibleRows().filter(r => tab.view !== 'columns' || Boolean(locate(r)?.file) === Boolean(item.file));
+  const rows = visibleRows();
   const idx = rows.findIndex(r => r.contains(target));
   const delta = e.key === 'ArrowDown' || (e.key === 'ArrowRight' && tab.view !== 'list') ? 1 : e.key === 'ArrowUp' || (e.key === 'ArrowLeft' && tab.view !== 'list') ? -1 : 0;
   if (!delta || idx < 0) return;
   e.preventDefault();
   const next = rows[Math.max(0, Math.min(rows.length - 1, idx + delta))];
-  pickKey(next); next.focus();
+  select(locate(next)!); next.focus();
 }, true);
 el('finder-new-tab').addEventListener('click', () => {
-  savePhoneScroll();
+  saveScroll();
   tab = { id: nextId++, locations: [{ ...here() }], cursor: 0, view: tab.view, expanded: new Set(tab.expanded), searchOpen: tab.searchOpen, previewOpen: tab.previewOpen };
   tabs.push(tab); render(); tabList.querySelector<HTMLElement>('[aria-selected="true"]')!.focus();
 });
@@ -447,22 +407,22 @@ tabList.addEventListener('click', e => {
   const id = Number(e.target.closest<HTMLElement>('[data-tab-id]')?.dataset.tabId);
   const i = tabs.findIndex(t => t.id === id);
   if (i < 0) return;
-  savePhoneScroll();
+  saveScroll();
   if (e.target.closest('[data-close-tab]')) {
     if (tabs.length === 1) return;
     const [closed] = tabs.splice(i, 1);
     if (closed === tab) tab = tabs[Math.min(i, tabs.length - 1)];
   } else tab = tabs[i];
-  render(); restorePhoneScroll();
+  render(); restoreScroll();
   if (tabList.getClientRects().length) tabList.querySelector<HTMLElement>('[aria-selected="true"]')!.focus();
-  else focusFile();
+  else focusSelection();
 });
 tabList.addEventListener('keydown', e => {
   if (!(e.target instanceof Element) || !e.target.closest('[role="tab"]')) return;
   const i = tabs.indexOf(tab);
   const next = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
   if (next === undefined) return;
-  e.preventDefault(); savePhoneScroll(); tab = tabs[next]; render(); restorePhoneScroll(); tabList.querySelector<HTMLElement>('[aria-selected="true"]')!.focus();
+  e.preventDefault(); saveScroll(); tab = tabs[next]; render(); restoreScroll(); tabList.querySelector<HTMLElement>('[aria-selected="true"]')!.focus();
 });
 finder.classList.add('finder-ready');
 render();

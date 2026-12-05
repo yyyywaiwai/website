@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { linksByProject } from './project-links.mjs';
 
 // Browser regressions run against the built site, without a server or requests to music providers.
 const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright-core').catch(error => {
@@ -9,6 +10,91 @@ const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright-cor
 });
 const output = new URL('../dist/', import.meta.url);
 const home = 'http://desktop.test/';
+
+async function switchView(page, view) {
+  await page.locator('#finder-view-toggle').click();
+  await page.locator(`[data-view="${view}"]`).click();
+}
+
+async function assertRowLinks(row, touch) {
+  const title = await row.getAttribute('data-id');
+  const links = row.locator(':scope > .row-links').getByRole('link');
+  assert.deepEqual(await links.evaluateAll(ls => ls.map(l => l.href)), linksByProject.get(title), `All destinations are available on the unopened ${title} row`);
+  for (const link of await links.all()) {
+    await link.scrollIntoViewIfNeeded();
+    const hit = await link.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(el.ownerDocument.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    assert.ok(hit && (await link.innerText()).trim(), `Reachable, named row action: ${await link.getAttribute('href')}`);
+    if (touch) {
+      const r = await link.boundingBox();
+      assert.ok(r.width >= 44 && r.height >= 44, `${title}: touch target is ${r.width} × ${r.height}`);
+    }
+  }
+}
+
+async function stubExternalTabs(page) {
+  await page.context().route(url => url.origin !== new URL(home).origin, route => route.fulfill({ status: 200, contentType: 'text/html', body: '' }));
+}
+
+async function assertExternalTab(page, link, action) {
+  const expected = await link.getAttribute('href');
+  const [destination] = await Promise.all([page.waitForEvent('popup'), link[action]()]);
+  await destination.waitForURL(expected);
+  assert.equal(await destination.evaluate(() => globalThis.opener), null, 'No opener is exposed to the external page');
+  await destination.close();
+}
+
+async function assertArtFits(info, title) {
+  const image = info.locator('.info-art img');
+  await image.scrollIntoViewIfNeeded();
+  const { spill, overlap, width } = await info.evaluate(async el => {
+    const art = el.querySelector('.info-art'), img = art.querySelector('img');
+    await img.decode();
+    const box = art.getBoundingClientRect(), pic = img.getBoundingClientRect();
+    const spill = Math.max(box.left - pic.left, pic.right - box.right, box.top - pic.top, pic.bottom - box.bottom);
+    const overlap = [...el.querySelectorAll('h3, .project-tags, .info-description, .info-links a')].some(text => {
+      const range = el.ownerDocument.createRange();
+      range.selectNodeContents(text);
+      return [...range.getClientRects()].some(r => pic.left < r.right && pic.right > r.left && pic.top < r.bottom && pic.bottom > r.top);
+    });
+    return { spill, overlap, width: pic.height > 0 ? pic.width : 0 };
+  });
+  assert.ok(width > 0 && spill <= 0.5 && !overlap, `${title}: image overflow ${spill}px, text overlap ${overlap}`);
+  return width;
+}
+
+async function assertDetail(page, title, touch = false) {
+  const pane = page.locator('#finder-detail');
+  const info = pane.locator(':scope > .project-info');
+  await info.waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#finder-title').textContent(), title);
+  assert.equal(await page.locator('#project-browser').getAttribute('data-folder'), title);
+  assert.equal(await page.locator('#project-list:visible, #project-preview:visible, #finder-preview-splitter:visible, #finder-gallery:visible').count(), 0, 'The open project has a single detail surface');
+  assert.equal(await info.locator('h3').textContent(), title);
+  const source = page.locator(`#project-list [data-id="${title}"]`);
+  const summary = (await source.locator('summary .file-comment').textContent()).trim();
+  assert.ok(summary && (await info.locator('.info-description').innerText()).trim() === summary);
+  assert.equal(await info.locator('.info-art img').getAttribute('src'), await source.locator('details .info-art img').getAttribute('src'));
+  await assertArtFits(info, title);
+  const links = info.getByRole('link');
+  assert.deepEqual(await links.evaluateAll(ls => ls.map(l => l.href)), linksByProject.get(title));
+  for (const link of await links.all()) {
+    await link.scrollIntoViewIfNeeded();
+    const hit = await link.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(el.ownerDocument.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    assert.ok(hit && (await link.innerText()).trim(), `Link is labeled and reachable: ${await link.getAttribute('href')}`);
+    if (touch) {
+      const r = await link.boundingBox();
+      assert.ok(r.width >= 44 && r.height >= 44, 'Mobile project links have 44px targets');
+    }
+  }
+  assert.ok(await pane.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Details fit their available width');
+}
+
 test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PATH to the playwright-core entry point and install Chrome' }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
@@ -99,9 +185,10 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
         width: start.width + (west ? -dx : dx), height: start.height + (north ? -dy : dy),
       });
     };
+    await switchView(page, 'grid');
     const preview = page.locator('#project-preview');
     const standardWidth = (await preview.boundingBox()).width;
-    assert.ok(standardWidth >= 300 && standardWidth <= 325, 'Default Finder devotes roughly 320px to the project preview');
+    assert.ok(standardWidth >= 300 && standardWidth <= 325, 'The grid initially devotes roughly 320px to the preview');
     assert.ok(await preview.locator('.info-description').evaluate(el => parseFloat(globalThis.getComputedStyle(el).fontSize) >= 14));
     for (const [id, moves] of [
       ['about', [['ne', 24, -24], ['s', 0, 20]]],
@@ -142,7 +229,7 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
     await page.close();
   });
 
-  await t.test('The initial list exposes every complete project description without opening a folder', async () => {
+  await t.test('The initial list exposes each full description and every destination without opening or selecting a project', async () => {
     for (const options of [
       { viewport: { width: 1440, height: 900 } },
       { viewport: { width: 1024, height: 768 } },
@@ -151,11 +238,16 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
       const page = await load(options);
       const rows = page.locator('#project-list [data-id]');
       assert.equal(await rows.count(), 6);
+      const selected = page.locator('#project-list .file-selected');
+      assert.equal(await selected.getAttribute('data-id'), 'iMons');
+      assert.equal(await page.locator('#project-preview:visible, #finder-preview-toggle:visible, #finder-preview-splitter:visible').count(), 0, 'The list does not reserve a preview pane or expose its controls');
+      await stubExternalTabs(page);
       if (!options.isMobile) {
         const last = await rows.last().boundingBox(), directory = await page.locator('.finder-directory').boundingBox();
         assert.ok(last.y + last.height <= directory.y + directory.height + 1, 'Desktop list fits all six summaries before scrolling');
       }
       for (const row of await rows.all()) {
+        await assertRowLinks(row, Boolean(options.isMobile));
         const comment = row.locator('summary .file-comment');
         await comment.scrollIntoViewIfNeeded();
         const description = (await row.locator('.project-info .info-description').textContent()).trim();
@@ -172,13 +264,20 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
         const b = el.getBoundingClientRect();
         return el.contains(el.ownerDocument.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
       }), 'Scrolling reveals the final description without changing the selection');
-      assert.equal(await page.locator('#project-preview h3').textContent(), 'iMons');
+      const actions = page.locator('[data-id="AirQuickApp"] > .row-links').getByRole('link');
+      for (const link of await actions.all()) {
+        await assertExternalTab(page, link, options.hasTouch ? 'tap' : 'click');
+        assert.equal(await selected.getAttribute('data-id'), 'iMons', 'A direct link does not select its row');
+        assert.equal(await page.locator('#project-browser').getAttribute('data-folder'), '', 'A direct link does not open project details');
+        assert.equal(await page.locator('[data-id="AirQuickApp"] [data-expand]').getAttribute('aria-expanded'), 'false');
+      }
       await page.close();
     }
   });
 
-  await t.test('Finder selects files, filters and clears search', async () => {
+  await t.test('Finder selects projects, filters and clears search', async () => {
     const page = await load();
+    await switchView(page, 'grid');
     await page.locator('[data-id="AirQuickApp"] [data-pick]').click();
     assert.equal(await page.locator('#project-preview h3').textContent(), 'AirQuickApp');
     assert.equal(await page.locator('#project-preview a').count(), 3);
@@ -186,9 +285,8 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
     assert.equal(await page.locator('.project-entry:visible').count(), 1);
     assert.equal(await page.locator('#project-preview h3').textContent(), 'Airlift Browser');
     await page.locator('[data-filter="all"]').click();
-    await page.locator('#finder-view-toggle').click();
-    await page.locator('[data-view="grid"]').click();
-    assert.equal(await page.locator('#project-list').getAttribute('data-layout'), 'grid');
+    await switchView(page, 'list');
+    assert.equal(await page.locator('#project-list').getAttribute('data-layout'), 'list');
     await page.locator('#finder-search-toggle').click();
     await page.locator('#finder-search').fill('not-in-the-portfolio');
     assert.equal(await page.locator('#finder-empty').isVisible(), true);
@@ -199,6 +297,7 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
 
   await t.test('Dragging the preview divider preserves the selection and keeps artwork clear of its text', async () => {
     const page = await load({ viewport: { width: 1440, height: 900 } });
+    await switchView(page, 'columns');
     const pane = page.locator('#project-preview');
     const divider = page.getByRole('separator').and(page.locator('#finder-preview-splitter'));
     const paneWidth = async () => (await pane.boundingBox()).width;
@@ -220,31 +319,13 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
     }
     async function assertPreview(title) {
       assert.equal(await pane.locator('h3').textContent(), title);
-      await pane.locator('.info-art img').scrollIntoViewIfNeeded();
-      const { spill, overlap, width } = await pane.evaluate(async el => {
-        const art = el.querySelector('.info-art'), img = art.querySelector('img');
-        await img.decode();
-        const box = art.getBoundingClientRect(), pic = img.getBoundingClientRect();
-        const spill = Math.max(box.left - pic.left, pic.right - box.right, box.top - pic.top, pic.bottom - box.bottom);
-        const overlap = [...el.querySelectorAll('h3, .project-tags, .info-description')].some(text => {
-          const range = el.ownerDocument.createRange();
-          range.selectNodeContents(text);
-          return [...range.getClientRects()].some(r => pic.left < r.right && pic.right > r.left && pic.top < r.bottom && pic.bottom > r.top);
-        });
-        return { spill, overlap, width: pic.height > 0 ? pic.width : 0 };
-      });
-      assert.ok(width > 0 && spill <= 0.5 && !overlap, `${title}: image overflow ${spill}px, text overlap ${overlap}`);
-      return width;
+      return assertArtFits(pane, title);
     }
     let middle;
-    for (const title of ['DeviceHubEnabler', 'アイコン.png']) {
+    for (const title of ['DeviceHubEnabler', 'iMons']) {
       await page.setViewportSize({ width: 1440, height: 900 });
-      if (title === 'DeviceHubEnabler') await page.locator('[data-id="DeviceHubEnabler"] [data-pick]').click();
-      else {
-        await page.locator('[data-id="iMons"] [data-pick]').dblclick();
-        await page.locator('#finder-files [data-child="アイコン.png"] [data-image-file]').click();
-        assert.ok(Math.abs(await paneWidth() - middle) <= 1, 'Changing the selected item retains the chosen width');
-      }
+      await page.locator(`[data-id="${title}"] [data-pick]`).click();
+      if (middle !== undefined) assert.ok(Math.abs(await paneWidth() - middle) <= 1, 'Changing projects retains the chosen width');
       await assertPreview(title);
       const min = await drag(1440);
       await assertLimit('min', min);
@@ -277,22 +358,27 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
     await divider.press('ArrowRight');
     await divider.press('Enter');
     assert.ok(Math.abs(await paneWidth() - defaultWidth) <= 1, 'Enter also restores the automatic width');
-    await assertPreview('アイコン.png');
+    await assertPreview('iMons');
     await page.close();
   });
 
-  await t.test('Each Finder view navigates into a folder and back without losing the selected layout', async () => {
+  await t.test('All four Finder views open project details and keep their layout on return', async () => {
     const page = await load();
     const folder = page.locator('[data-id="AirQuickApp"] [data-pick]');
     const currentFolder = () => page.locator('#project-browser').getAttribute('data-folder');
     const expanded = page.locator('[data-id="AirQuickApp"]');
     await expanded.locator('[data-expand]').click();
     assert.ok(!await currentFolder(), 'Disclosure alone does not navigate');
-    assert.equal(await expanded.locator('[data-child]:visible').count(), 5, 'Description, artwork, and the three project links are exposed');
+    const inline = expanded.locator('.folder-children > .project-info');
+    assert.equal(await inline.isVisible(), true);
+    assert.equal(await inline.locator('.info-description').innerText(), await expanded.locator('.file-comment').innerText());
+    assert.equal(await inline.getByRole('link').count(), 0, 'The inline disclosure does not duplicate row actions');
+    await assertRowLinks(expanded, false);
+    assert.equal(await page.locator('#finder-detail').isVisible(), false);
     await expanded.locator('[data-expand]').click();
     for (const view of ['grid', 'gallery', 'columns', 'gallery', 'list']) {
-      await page.locator('#finder-view-toggle').click();
-      await page.locator(`[data-view="${view}"]`).click();
+      await switchView(page, view);
+      assert.equal(await page.locator('#project-list .row-links:visible').count(), view === 'list' ? 6 : 0, 'Inline actions are specific to list view');
       const sources = await page.locator('#project-list .file-name').evaluateAll(names => Promise.all(names.map(async name => {
         const [img, duplicate] = name.querySelectorAll('img');
         if (!img?.matches('.project-icon') || duplicate) return null;
@@ -302,60 +388,55 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
       })));
       assert.equal(sources.length, 6);
       assert.ok(sources.every(Boolean) && new Set(sources).size === 6, `Each ${view} item has exactly one distinct, decoded, square, rounded project icon`);
-      await folder.dblclick();
-      assert.equal(await currentFolder(), 'AirQuickApp');
-      assert.equal(await page.locator('#finder-title').textContent(), 'AirQuickApp');
       if (view === 'columns') {
-        const row = page.locator('#finder-files [data-child]:has([data-image-file])');
-        await row.scrollIntoViewIfNeeded();
-        await row.locator('img').evaluate(image => image.decode());
-        assert.ok((await row.boundingBox()).height <= 40, 'Loaded artwork stays in a compact file row');
+        await folder.click();
+        assert.equal(await page.locator('#project-list').isVisible(), true);
+        assert.equal(await page.locator('#project-preview h3').innerText(), 'AirQuickApp');
+        assert.equal(await page.locator('#finder-detail').isVisible(), false);
       }
-      const links = page.locator('#finder-files a[data-file-link]');
-      assert.deepEqual((await links.evaluateAll(items => items.map(el => el.href))).sort(), [
-        'https://airquick.yyyywaiwai.com/support/#app', 'https://apps.apple.com/us/app/airquickapp/id6831516280', 'https://github.com/yyyywaiwai/AirQuickApp',
-      ]);
+      await folder.dblclick();
+      await assertDetail(page, 'AirQuickApp');
       await page.locator('#finder-back').click();
       assert.ok(!await currentFolder());
       assert.equal(await page.locator('#project-list').getAttribute('data-layout'), view);
     }
     await page.locator('#finder-forward').click();
-    assert.equal(await currentFolder(), 'AirQuickApp');
-    await page.locator('#finder-files [data-readme]').dblclick();
-    assert.equal(await page.locator('#finder-readme').isVisible(), true);
-    await page.keyboard.press('Escape');
-    assert.equal(await page.locator('#finder-readme').isVisible(), false);
-    await page.locator('#finder-files [data-image-file]').dblclick();
-    assert.equal(await page.locator('dialog[open] img').isVisible(), true);
-    await page.keyboard.press('Escape');
+    await assertDetail(page, 'AirQuickApp');
+    // Intercept the first request from each new tab; exercise the real actions without contacting external hosts.
+    await stubExternalTabs(page);
+    for (const link of await page.locator('#finder-detail').getByRole('link').all()) {
+      await assertExternalTab(page, link, 'click');
+      assert.equal(await currentFolder(), 'AirQuickApp');
+    }
     await page.locator('#finder-path-folder').click();
     assert.ok(!await currentFolder());
+    // Check every project's destinations independently of its SSR copy, including a narrowed desktop.
+    await page.setViewportSize({ width: 640, height: 800 });
+    for (const title of linksByProject.keys()) {
+      await page.locator(`[data-id="${title}"] [data-pick]`).press('Enter');
+      await assertDetail(page, title);
+      await page.locator('#finder-back').click();
+    }
     await page.close();
   });
 
-  await t.test('Space previews a folder or a web link without navigating, and restores the selection', async () => {
+  await t.test('Quick Look previews the selected project without navigation and restores focus', async () => {
     const page = await load();
     const url = page.url();
     const folder = page.locator('[data-id="AirQuickApp"] [data-pick]');
     const dialog = page.locator('#finder-readme');
     await folder.click();
-    await folder.press('Space');
-    await dialog.waitFor({ state: 'visible' });
-    await dialog.locator('#readme-art img').waitFor({ state: 'visible' });
-    await page.keyboard.press('Space');
-    await dialog.waitFor({ state: 'hidden' });
-    assert.equal(await folder.evaluate(el => el.matches(':focus') && !!el.closest('.file-selected')), true);
-
-    await folder.dblclick();
-    const link = page.locator('#finder-files [data-file-link]').first();
-    await link.click();
-    await link.press('Space');
-    await dialog.waitFor({ state: 'visible' });
-    assert.ok((await dialog.textContent()).includes(await link.getAttribute('href')));
-    assert.equal(await dialog.getByRole('link').count(), 0, 'Quick Look shows the URL without activating it');
-    await page.keyboard.press('Escape');
-    await dialog.waitFor({ state: 'hidden' });
-    assert.equal(await link.evaluate(el => el.matches(':focus') && !!el.closest('.file-selected')), true);
+    for (const closeKey of ['Space', 'Escape']) {
+      await folder.press('Space');
+      await dialog.waitFor({ state: 'visible' });
+      assert.equal(await dialog.locator('#readme-title').innerText(), 'AirQuickApp');
+      await dialog.locator('#readme-art img').waitFor({ state: 'visible' });
+      assert.ok((await dialog.innerText()).includes((await folder.locator('.file-comment').textContent()).trim()));
+      await page.keyboard.press(closeKey);
+      await dialog.waitFor({ state: 'hidden' });
+      assert.equal(await folder.evaluate(el => el.matches(':focus') && !!el.closest('.file-selected')), true);
+      assert.ok(!await page.locator('#project-browser').getAttribute('data-folder'));
+    }
     assert.equal(page.url(), url);
     assert.equal(page.context().pages().length, 1);
     await page.close();
@@ -386,6 +467,7 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
     assert.equal(await page.locator('#finder-title').textContent(), 'プロジェクト');
     await page.locator('#finder-tabs [data-close-tab]:visible').last().click();
     assert.equal(await tabs.count(), 1);
+    await assertDetail(page, 'AirQuickApp');
     assert.equal(await page.locator('#project-list').getAttribute('data-layout'), 'list');
     await page.close();
   });
@@ -475,14 +557,8 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
       const last = page.locator('[data-id="AirQuickTweak"] [data-pick]');
       await last.scrollIntoViewIfNeeded();
       await touchTarget(last);
-      const summary = (await last.locator('.file-comment').textContent()).trim();
-      assert.ok(summary);
       await last.tap();
-      assert.equal(await page.locator('#project-browser').getAttribute('data-folder'), 'AirQuickTweak');
-      const description = page.locator('#project-preview .info-description');
-      assert.equal(await description.isVisible(), true);
-      assert.equal((await description.textContent()).trim(), summary);
-      assert.ok((await description.boundingBox()).y < (await page.locator('#finder-files').boundingBox()).y, 'Project context comes before its files');
+      await assertDetail(page, 'AirQuickTweak', true);
       const back = page.locator('#finder-back');
       await touchTarget(back);
       await back.tap();
@@ -497,13 +573,18 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
         await page.locator('#finder-phone-forward').tap();
         assert.equal(await page.locator('#project-browser').getAttribute('data-folder'), 'AirQuickTweak');
         await back.tap();
-        await page.locator('#finder-view-toggle').tap();
-        await page.locator('[data-view="gallery"]').tap();
-        await page.locator('[data-id="MioWidget"] [data-pick]').tap();
-        assert.ok(!await page.locator('#project-browser').getAttribute('data-folder'), 'A gallery tap selects a project for preview');
-        await page.locator('#finder-gallery-open').tap();
-        assert.equal(await page.locator('#project-browser').getAttribute('data-folder'), 'MioWidget');
-        await back.tap();
+        for (const view of ['grid', 'columns', 'gallery', 'list']) {
+          await page.locator('#finder-view-toggle').tap();
+          await page.locator(`[data-view="${view}"]`).tap();
+          await page.locator('[data-id="MioWidget"] [data-pick]').tap();
+          if (view === 'gallery') {
+            assert.ok(!await page.locator('#project-browser').getAttribute('data-folder'), 'A gallery tap selects artwork for preview');
+            await page.locator('#finder-gallery-open').tap();
+          }
+          await assertDetail(page, 'MioWidget', true);
+          await back.tap();
+          assert.equal(await page.locator('#project-list').getAttribute('data-layout'), view);
+        }
       }
       for (const id of ['settings', 'about', 'music', 'projects']) {
         await dock(id).tap();
@@ -549,17 +630,17 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
     await page.close();
   });
 
-  await t.test('Narrow screen and native file details work without JavaScript', async () => {
+  await t.test('Without JavaScript the narrow list has direct links and working native disclosures', async () => {
     const page = await load({ javaScriptEnabled: false, isMobile: true, hasTouch: true, viewport: { width: 320, height: 640 } });
     assert.equal(await page.locator('.menu-bar:visible, #dock:visible, .finder-toolbar button:visible').count(), 0, 'The static page has neither fixed phone navigation nor inert Finder controls');
+    for (const row of await page.locator('#project-list .project-entry').all()) await assertRowLinks(row, true);
     const file = page.locator('[data-id="AirQuickApp"]');
+    const guide = file.locator(':scope > .row-links a[href="https://airquick.yyyywaiwai.com/support/#app"]');
+    await stubExternalTabs(page);
+    await assertExternalTab(page, guide, 'tap');
+    assert.equal(await file.locator('details').getAttribute('open'), null, 'The native disclosure was never needed');
     await file.locator('summary').tap();
-    const guide = file.getByRole('link', { name: '使い方を見る' });
-    await guide.scrollIntoViewIfNeeded();
-    assert.equal(await guide.evaluate(el => {
-      const r = el.getBoundingClientRect();
-      return el.contains(el.ownerDocument.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-    }), true, 'Native details expose a tappable guide without JavaScript');
+    assert.equal(await file.locator('details .info-description').isVisible(), true, 'Native project details are still usable without JavaScript');
     assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= 320), true);
     await page.close();
   });
