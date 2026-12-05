@@ -162,6 +162,14 @@ const playlist = 'https://music.apple.com/jp/playlist/favorite-songs/pl.u-0JUYxo
   @container (max-width: 520px) {
     .library-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; }
     .library-intro { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: center; }
-    .library-intro h2 { margin-top: 0; font-size: 19px; }
+    .library-intro h2 { margin-top: 0; font-size: 23px; }
+  }
+  @media (pointer: coarse) {
+    .shelf-title a { min-height: 44px; gap: 4px; font-size: 13px; }
+    .shelf-title { margin-bottom: 0; }
+  }
+  @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+    .library-layout { padding: 16px; gap: 20px; }
+    .record-sleeve { max-width: 124px; }
   }
 </style>

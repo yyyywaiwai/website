@@ -1,6 +1,7 @@
 ---
 import './finder.css';
 import './finder-views.css';
+import './finder-phone.css';
 import ProjectCard from './ProjectCard.astro';
 import { GitHubLogoIcon } from '@radix-ui/react-icons';
 import SFSymbol from './SFSymbol.astro';
@@ -34,6 +35,7 @@ const filters = ['iOS', 'macOS', 'Tweak'] as const;
 
 <section id="project-browser" data-view="list" data-folder="" aria-labelledby="finder-title">
   <div class="finder-layout">
+    <button type="button" class="finder-sidebar-scrim" id="finder-dismiss-sidebar" aria-label="サイドバーを閉じる" tabindex="-1"></button>
     <aside class="finder-sidebar" id="finder-sidebar" aria-label="Finderのサイドバー">
       <div class="finder-handle" data-drag></div>
       <div class="finder-side-content">
@@ -61,6 +63,8 @@ const filters = ['iOS', 'macOS', 'Tweak'] as const;
           </button>
           <div id="finder-view-menu" role="menu" aria-label="表示方法" hidden>
             {views.map(([view, label, symbol], i) => <button type="button" role="menuitemradio" data-view={view} aria-checked={view === 'list' ? 'true' : 'false'}><SFSymbol name="checkmark" /><SFSymbol name={symbol} /><span>{label}</span><kbd>⌘{i + 1}</kbd></button>)}
+            <button type="button" role="menuitem" class="finder-phone-command" id="finder-phone-forward" hidden><SFSymbol name="chevron.right" /><span>進む</span></button>
+            <button type="button" role="menuitem" class="finder-phone-command" id="finder-phone-new-tab"><SFSymbol name="plus" /><span>新規タブ</span></button>
           </div>
         </div>
         <button type="button" class="finder-tool finder-preview-tool" id="finder-preview-toggle" aria-label="プレビュー" aria-controls="project-preview" aria-pressed="true" title="プレビュー"><SFSymbol name="sidebar.right" /></button>
@@ -76,9 +80,10 @@ const filters = ['iOS', 'macOS', 'Tweak'] as const;
       </div>
       <div class="finder-workspace" id="finder-workspace">
         <div class="finder-directory">
-          <div class="finder-folder-heading"><span id="finder-folder-icon" aria-hidden="true"><DesktopIcon name="folder" /></span><span id="finder-folder-name">アプリとツール</span></div>
+          <div class="finder-folder-heading"><span id="finder-folder-icon" aria-hidden="true"><DesktopIcon name="folder" loading="lazy" /></span><span id="finder-folder-name">アプリとツール</span></div>
           <div class="finder-file-header" aria-hidden="true"><span>名前</span><span class="head-platform">環境</span><span class="head-kind">種類</span><span class="head-comment">コメント</span></div>
           <div id="finder-gallery" hidden></div>
+          <button id="finder-gallery-open" type="button" hidden>開く</button>
           <div class="finder-file-area">
             <div id="project-list" data-layout="list">
               {projects.map((project, index) => <ProjectCard {...project} index={index} />)}
@@ -94,7 +99,7 @@ const filters = ['iOS', 'macOS', 'Tweak'] as const;
       </div>
       <footer class="finder-footer">
         <nav class="finder-path" aria-label="フォルダのパス">
-          <SFSymbol name="house" /><span>yyyywaiwai</span><SFSymbol name="chevron.right" /><DesktopIcon name="folder" /><button type="button" id="finder-path-folder">プロジェクト</button><span id="finder-current-crumb" hidden><SFSymbol name="chevron.right" /><span></span></span>
+          <SFSymbol name="house" /><span>yyyywaiwai</span><SFSymbol name="chevron.right" /><DesktopIcon name="folder" loading="lazy" /><button type="button" id="finder-path-folder">プロジェクト</button><span id="finder-current-crumb" hidden><SFSymbol name="chevron.right" /><span></span></span>
         </nav>
         <output id="finder-count">{projects.length}項目</output>
       </footer>

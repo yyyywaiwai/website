@@ -436,38 +436,96 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
     await page.close();
   });
 
-  await t.test('On mobile the Dock switches apps and the Finder sidebar can be operated', async () => {
-    const page = await load({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
-    const mobile = await page.locator('#projects').boundingBox();
-    const cdp = await page.context().newCDPSession(page);
-    const x = mobile.x + mobile.width - 2, y = mobile.y + mobile.height / 2;
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 40, y }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    assert.deepEqual(await page.locator('#projects').boundingBox(), mobile, 'Touching and swiping the edge does not resize or move a mobile window');
-    await page.locator('#finder-sidebar-toggle').tap();
-    await page.locator('[data-filter="Tweak"]').tap();
-    assert.equal(await page.locator('.project-entry:visible').count(), 2);
-    for (const id of ['settings', 'about', 'music']) {
-      await page.locator(`#dock [data-open="${id}"]`).tap();
-      assert.equal(await page.locator(`#${id}[data-front]`).isVisible(), true);
-      if (id === 'settings') {
-        await page.locator('#settings-mobile-menu').tap();
-        await page.locator('[data-settings-page="dock"]').tap();
-        assert.equal(await page.locator('[name="minimizeEffect"]').isVisible(), true);
+  await t.test('Phone Finder supports one-tap navigation, readable summaries, and Dock switching in both orientations', async () => {
+    for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 956, height: 440 }]) {
+      const page = await load({ viewport, isMobile: true, hasTouch: true });
+      const dock = id => page.locator(`#dock [data-open="${id}"]`);
+      const touchTarget = async el => {
+        const box = await el.boundingBox();
+        assert.ok(box && box.width >= 44 && box.height >= 44, `${el} at ${viewport.width}px: expected 44px touch target, got ${box?.width} × ${box?.height}`);
+      };
+      const front = async id => {
+        await page.locator(`#${id}[data-front]`).waitFor({ state: 'visible' });
+        assert.equal(await page.locator('[data-window]:visible').count(), 1, 'The phone shows one app at a time');
+        assert.equal(await dock(id).getAttribute('aria-current'), 'true');
+        assert.ok(await page.locator(`#${id} .window-content`).evaluate((el, width) =>
+          el.scrollWidth <= el.clientWidth + 1 && el.ownerDocument.documentElement.scrollWidth <= width, viewport.width));
+      };
+      await front('projects');
+      assert.equal(await page.locator('#project-preview').isVisible(), false, 'Root list does not repeat the selected project on a phone');
+      assert.equal(await page.locator('#dock .dock-label:visible').count(), 5, 'All apps and GitHub keep visible names');
+      for (const link of await page.locator('#dock > a').all()) await touchTarget(link);
+      const bar = await page.locator('#dock').boundingBox();
+      assert.ok(bar.x >= 0 && bar.x + bar.width <= viewport.width + 1 && bar.y + bar.height <= viewport.height + 1, 'App switching stays within the viewport');
+      assert.equal(await page.locator('#projects [data-resize]:visible, #projects .traffic-lights:visible').count(), 0);
+      if (viewport.width === 320) {
+        const win = page.locator('#projects'), box = await win.boundingBox();
+        const cdp = await page.context().newCDPSession(page);
+        const x = box.x + box.width - 2, y = box.y + box.height / 2;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 40, y }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        assert.deepEqual(await win.boundingBox(), box, 'An edge swipe never resizes a phone app');
+        await page.locator('#finder-sidebar-toggle').tap();
+        await page.locator('[data-filter="Tweak"]').tap();
+        assert.equal(await page.locator('.project-entry:visible').count(), 2);
+        await page.locator('#finder-sidebar-toggle').tap();
+        await page.locator('[data-filter="all"]').tap();
       }
-      const fits = await page.evaluate(id => {
-        const doc = globalThis.document;
-        const content = doc.querySelector(`#${id} .window-content`);
-        return doc.documentElement.scrollWidth <= 320 && doc.querySelector('#menu-clock').getBoundingClientRect().right <= 320
-          && content.scrollWidth <= content.clientWidth + 1;
-      }, id);
-      assert.ok(fits, `${id}: window contents and menu bar fit a 320px screen`);
-      await page.locator(`#${id} [data-win-action="close"]`).tap();
-      await page.locator(`#${id}`).waitFor({ state: 'hidden' });
-      assert.equal(await page.locator('#projects[data-front]').isVisible(), true);
+      const last = page.locator('[data-id="AirQuickTweak"] [data-pick]');
+      await last.scrollIntoViewIfNeeded();
+      await touchTarget(last);
+      const summary = (await last.locator('.file-comment').textContent()).trim();
+      assert.ok(summary);
+      await last.tap();
+      assert.equal(await page.locator('#project-browser').getAttribute('data-folder'), 'AirQuickTweak');
+      const description = page.locator('#project-preview .info-description');
+      assert.equal(await description.isVisible(), true);
+      assert.equal((await description.textContent()).trim(), summary);
+      assert.ok((await description.boundingBox()).y < (await page.locator('#finder-files').boundingBox()).y, 'Project context comes before its files');
+      const back = page.locator('#finder-back');
+      await touchTarget(back);
+      await back.tap();
+      assert.ok(!await page.locator('#project-browser').getAttribute('data-folder'));
+      assert.ok(await last.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(el.ownerDocument.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }), 'Back returns to the row that was opened, without scrolling to the top');
+
+      if (viewport.width === 390) {
+        await page.locator('#finder-view-toggle').tap();
+        await page.locator('#finder-phone-forward').tap();
+        assert.equal(await page.locator('#project-browser').getAttribute('data-folder'), 'AirQuickTweak');
+        await back.tap();
+        await page.locator('#finder-view-toggle').tap();
+        await page.locator('[data-view="gallery"]').tap();
+        await page.locator('[data-id="MioWidget"] [data-pick]').tap();
+        assert.ok(!await page.locator('#project-browser').getAttribute('data-folder'), 'A gallery tap selects a project for preview');
+        await page.locator('#finder-gallery-open').tap();
+        assert.equal(await page.locator('#project-browser').getAttribute('data-folder'), 'MioWidget');
+        await back.tap();
+      }
+      for (const id of ['settings', 'about', 'music', 'projects']) {
+        await dock(id).tap();
+        await front(id);
+        if (id === 'settings') {
+          assert.ok(!await page.locator('#settings-search').evaluate(el => el.matches(':focus')));
+          await page.locator('[data-settings-page="dock"]').tap();
+          assert.equal(await page.locator('[name="minimizeEffect"]').isVisible(), true);
+          await page.locator('#settings-mobile-menu').tap();
+          assert.equal(await page.locator('[data-settings-page="dock"]').isVisible(), true);
+        }
+      }
+      await page.goBack();
+      await front('music');
+      await page.close();
     }
-    await page.close();
+    const desktop = await load({ viewport: { width: 844, height: 390 } });
+    assert.equal(await desktop.locator('#projects .traffic-lights').isVisible(), true, 'A short mouse viewport keeps desktop controls');
+    assert.equal(await desktop.locator('#dock .dock-label:visible').count(), 0, 'Desktop Dock retains its icon-only layout');
+    await desktop.locator('[data-id="AirQuickApp"] [data-pick]').click();
+    assert.ok(!await desktop.locator('#project-browser').getAttribute('data-folder'), 'Mouse single-click selects without opening');
+    await desktop.close();
   });
 
   await t.test('Reduced transparency and motion keep navigation functional without optical effects', async () => {
@@ -492,11 +550,17 @@ test('Desktop interactions in Chromium', { skip: !chromium && 'Set PLAYWRIGHT_PA
   });
 
   await t.test('Narrow screen and native file details work without JavaScript', async () => {
-    const page = await load({ javaScriptEnabled: false, viewport: { width: 320, height: 640 } });
+    const page = await load({ javaScriptEnabled: false, isMobile: true, hasTouch: true, viewport: { width: 320, height: 640 } });
+    assert.equal(await page.locator('.menu-bar:visible, #dock:visible, .finder-toolbar button:visible').count(), 0, 'The static page has neither fixed phone navigation nor inert Finder controls');
     const file = page.locator('[data-id="AirQuickApp"]');
-    await file.locator('summary').click();
-    assert.equal(await file.getByRole('link', { name: '使い方を見る' }).isVisible(), true);
-    assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), true);
+    await file.locator('summary').tap();
+    const guide = file.getByRole('link', { name: '使い方を見る' });
+    await guide.scrollIntoViewIfNeeded();
+    assert.equal(await guide.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(el.ownerDocument.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }), true, 'Native details expose a tappable guide without JavaScript');
+    assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= 320), true);
     await page.close();
   });
 });

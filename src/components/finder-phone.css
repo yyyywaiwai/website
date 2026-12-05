@@ -1,0 +1,85 @@
+.finder-sidebar-scrim, #finder-view-menu .finder-phone-command { display: none; }
+
+@media (pointer: coarse) and (max-width: 720px), (pointer: coarse) and (max-width: 1024px) and (max-height: 500px) {
+  #project-browser .finder-layout { display: block; }
+  #project-browser .finder-main { height: 100%; }
+  #project-browser .finder-toolbar { height: 56px; gap: 4px; padding: 0 8px; border-bottom: 1px solid var(--line); }
+  .finder-toolbar #finder-title { font-size: clamp(16px, 4vw, 20px); font-weight: 650; }
+  #project-browser .finder-toolbar .finder-tool,
+  #project-browser .finder-navigation button { width: 44px; height: 44px; border-radius: 12px; border: none; background: transparent; box-shadow: none; }
+  #project-browser .finder-toolbar .finder-tool .sf-symbol, #project-browser .finder-navigation .sf-symbol { width: 20px; height: 20px; }
+  #project-browser .finder-toolbar #finder-view-toggle { width: 44px; padding: 0; }
+  #project-browser #finder-view-toggle > .sf-symbol:last-child { display: none; }
+  #project-browser .mobile-sidebar { display: grid; }
+  #project-browser:not([data-folder=""]) .mobile-sidebar { display: none; }
+  #project-browser .finder-navigation { display: flex; order: -1; margin: 0; padding: 0; border: 0; height: auto; background: transparent; box-shadow: none; }
+  #project-browser .finder-navigation:has(#finder-back:disabled), #project-browser #finder-forward,
+  #project-browser .finder-preview-tool, #project-browser #finder-preview-splitter { display: none; }
+  #project-browser .finder-navigation button { color: var(--accent); }
+  #project-browser #finder-view-menu { right: -44px; max-height: calc(100dvh - var(--dock-clear) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 64px); overflow-y: auto; }
+  #finder-view-menu button { min-height: 44px; }
+  #finder-view-menu .finder-phone-command { display: flex; padding-inline-start: 28px; gap: 10px; border-top: 1px solid var(--line); border-radius: 0; }
+  #finder-view-menu kbd { display: none; }
+  #project-browser .finder-sidebar, #project-browser .finder-handle { display: none; }
+  #project-browser.sidebar-open .finder-sidebar { display: block; position: absolute; z-index: 4; inset: 56px auto 0 0; width: min(264px, 82%); border-radius: 0 14px 14px 0; background: var(--panel); box-shadow: 6px 6px 18px #0002; }
+  #project-browser.sidebar-open .finder-sidebar-scrim { display: block; position: absolute; inset: 56px 0 0; z-index: 3; background: #10151c36; }
+  #project-browser .finder-side-content { padding: 8px 12px 20px; }
+  #project-browser .finder-side-item { min-height: 44px; font-size: 15px; }
+  #project-browser .finder-tabbar:has(.finder-tab:only-child) { display: none; }
+  #project-browser .finder-tabbar { padding: 0 8px; }
+  #project-browser .finder-tab > [role="tab"] { min-height: 44px; padding-inline: 4px 42px; }
+  #project-browser .finder-tab > [data-close-tab] { inset-inline: auto 0; height: 44px; width: 44px; opacity: 1; }
+  #project-browser #finder-new-tab, #project-browser #finder-end-search { min-width: 44px; min-height: 44px; }
+  #project-browser .finder-searchbar { margin: 4px 12px; padding: 0 0 0 12px; }
+  #project-browser .finder-searchbar input { font-size: 16px; }
+  #project-browser .finder-workspace { display: flex; flex-direction: column; overflow: auto; border-top: 0; overflow-anchor: none; }
+  #project-browser .finder-directory { flex: none; width: 100%; overflow: visible; padding: 0; }
+  #project-browser .finder-folder-heading, #project-browser .finder-file-header,
+  #project-browser .finder-footer { display: none; }
+  #project-browser.finder-ready[data-folder=""] #project-preview, #project-browser.finder-ready[data-view="gallery"] #project-preview { display: none; }
+  #project-browser.finder-ready:not([data-folder=""]):not([data-view="gallery"]) #project-preview {
+    display: block; flex: none; order: -1; width: 100%; container-type: normal; padding: 14px 16px; overflow: visible; border: 0; border-bottom: 1px solid var(--line);
+  }
+  #project-browser #project-preview:empty { display: none; }
+  #project-preview .project-info { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; column-gap: 12px; }
+  #project-preview .info-art { float: none; grid-column: 1; grid-row: 1 / span 2; display: grid; place-items: center; width: 64px; height: 64px; margin: 0; }
+  #project-preview .info-art > :is(img,.sf-symbol) { max-width: 100%; max-height: 100%; }
+  #project-preview .project-info:not(.file-info) h3, #project-preview .project-info:not(.file-info) .info-links { display: none; }
+  #project-preview .project-tags, #project-preview .info-description { grid-column: 2; margin: 0; }
+  #project-preview .project-tags { align-self: end; }
+  #project-preview .info-description { align-self: start; padding: 2px 0 0; border: none; line-height: 1.6; }
+  #project-preview .file-info .info-links { grid-column: 2; }
+  #project-preview .file-info .info-links > :is(a,button) { min-height: 44px; }
+  #project-browser[data-view="list"] #project-list, #project-browser[data-view="list"] #finder-files { padding: 0 12px; }
+  #project-browser[data-view="list"].finder-ready .project-entry > [data-expand] { display: none; }
+  #project-browser[data-view="list"][data-folder=""] .project-entry > details { min-width: 0; }
+  #project-browser[data-view="list"][data-folder=""] #project-list .project-entry summary {
+    display: grid; grid-template-areas: "icon title next" "icon comment next"; grid-template-columns: 42px minmax(0,1fr) 10px;
+    align-items: start; gap: 4px 12px; padding: 14px 4px; border-radius: 0; border-bottom: 1px solid var(--line); color: var(--ink); background: transparent;
+  }
+  #project-browser[data-view="list"][data-folder=""] #project-list summary:active { background: var(--file-stripe); }
+  #project-browser[data-view="list"][data-folder=""] #project-list .file-name { display: contents; }
+  #project-browser[data-view="list"][data-folder=""] #project-list .file-name > .project-icon { grid-area: icon; width: 42px; height: 42px; }
+  #project-browser[data-view="list"][data-folder=""] #project-list .file-name strong { grid-area: title; white-space: normal; overflow-wrap: anywhere; font-size: 16px; font-weight: 600; }
+  #project-browser[data-view="list"][data-folder=""] #project-list .project-entry .file-comment { grid-area: comment; padding: 0; font-size: 14px; line-height: 1.6; color: var(--secondary); }
+  #project-browser[data-view="list"][data-folder=""] #project-list summary::after {
+    content: ''; grid-area: next; align-self: center; height: 13px; width: 9px; opacity: .65; background: currentColor;
+    -webkit-mask: url('/sf-symbols/chevron.right.png') center / contain no-repeat; mask: url('/sf-symbols/chevron.right.png') center / contain no-repeat;
+  }
+  #project-browser .finder-child > :is(button,a) { min-height: 48px; }
+  #project-browser[data-view="list"] .finder-child > :is(button,a) { display: flex; align-items: center; padding: 8px 4px; border-radius: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); }
+  #project-browser[data-view="list"] .child-name { gap: 12px; }
+  #project-browser[data-view="list"] .child-name strong { font-size: 15px; font-weight: 500; }
+  #project-browser[data-view="list"] .child-name > :is(.sf-symbol,img) { width: 25px; height: 26px; }
+  #project-browser[data-view="list"] .finder-child .file-platform, #project-browser[data-view="list"] .finder-child .file-kind { display: none; }
+  #project-browser[data-view="columns"] .finder-file-area { flex: none; }
+  #project-browser[data-view="columns"] #project-list summary, #project-browser[data-view="columns"] .finder-child > :is(button,a) { min-height: 44px; }
+  #project-browser[data-view="columns"] :is(#project-list,#finder-files) { overflow: visible; }
+  #project-browser[data-view="gallery"] .finder-directory { display: block; }
+  #project-browser[data-view="gallery"] #finder-gallery { min-height: 112px; padding: 12px 16px 4px; gap: 4px; }
+  #project-browser[data-view="gallery"] #finder-gallery img { height: min(24dvh, 152px); }
+  #finder-gallery-open { display: block; margin: 0 auto 8px; padding: 0 12px; min-height: 44px; color: var(--accent); font-size: 14px; }
+  #finder-readme { width: min(480px,calc(100% - 24px)); max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+  #finder-readme header { position: sticky; top: 0; z-index: 1; padding: 3px 8px 3px 16px; background: var(--panel); }
+  #finder-readme header button { min-width: 44px; min-height: 44px; }
+}

@@ -1,4 +1,5 @@
 import '../dock.css';
+import { phone } from '@/lib/phone';
 
 const dock = document.querySelector<HTMLElement>('#dock')!;
 const root = document.documentElement;
@@ -10,9 +11,9 @@ export const dockItem = (win: HTMLElement) => dock.querySelector<HTMLAnchorEleme
 let pointer = 0, active = false, strength = 0, frame = 0, room = 0;
 function drawLens() {
   frame = 0;
-  const target = active && fine.matches && !reduce.matches ? 1 : 0;
+  const target = active && fine.matches && !phone.matches && !reduce.matches ? 1 : 0;
   strength += (target - strength) * .3;
-  if (Math.abs(target - strength) < .01 || reduce.matches) strength = target;
+  if (Math.abs(target - strength) < .01 || reduce.matches || phone.matches) strength = target;
   const rect = dock.getBoundingClientRect();
   const cells = [...dock.children].filter((el): el is HTMLElement => el instanceof HTMLElement && !!el.offsetWidth)
     .map(el => ({ el, left: rect.left + el.offsetLeft, width: el.offsetWidth }));
@@ -37,7 +38,7 @@ function drawLens() {
 function scheduleLens() { if (!frame) frame = requestAnimationFrame(drawLens); }
 function leave() { active = false; scheduleLens(); }
 dock.addEventListener('pointermove', e => {
-  if (e.pointerType === 'touch') { leave(); return; }
+  if (e.pointerType === 'touch' || phone.matches) return;
   pointer = e.clientX;
   active = true;
   scheduleLens();
@@ -47,6 +48,7 @@ dock.addEventListener('pointercancel', leave);
 window.addEventListener('blur', leave);
 window.addEventListener('resize', leave);
 reduce.addEventListener('change', leave);
+phone.addEventListener('change', leave);
 
 // A shadow tree keeps copied window IDs outside the document's ID namespace. Never load remote embeds for a thumbnail.
 function thumbnail(win: HTMLElement) {
@@ -91,6 +93,7 @@ function thumbnail(win: HTMLElement) {
   dock.append(button);
   return button;
 }
+const sinkRect = (target: HTMLElement) => ((phone.matches && target.querySelector('img')) || target).getBoundingClientRect();
 const previewFor = (win: HTMLElement) => dock.querySelector<HTMLButtonElement>(`[data-restore="${win.id}"]`);
 const effects = new Map<HTMLElement, { animation: Animation; restoring: boolean; done: () => void }>();
 function stopEffect(win: HTMLElement) {
@@ -140,10 +143,10 @@ function animateFold(win: HTMLElement, end: DOMRect, restore: boolean, done: () 
 
 export function minimizeToDock(win: HTMLElement) {
   if (win.hasAttribute('data-minimized')) return;
-  const target = root.dataset.minimizeToApp === 'true' || noThumbnails.matches ? dockItem(win) : thumbnail(win);
+  const target = root.dataset.minimizeToApp === 'true' || noThumbnails.matches || phone.matches ? dockItem(win) : thumbnail(win);
   win.dataset.minimized = '';
   win.inert = true;
-  animateFold(win, target.getBoundingClientRect(), false, () => { win.hidden = true; });
+  animateFold(win, sinkRect(target), false, () => { win.hidden = true; });
   scheduleLens();
 }
 
@@ -151,7 +154,7 @@ export function restoreFromDock(win: HTMLElement) {
   if (!win.hasAttribute('data-minimized')) return;
   const preview = previewFor(win);
   const target = preview?.offsetWidth ? preview : dockItem(win);
-  const rect = target.getBoundingClientRect();
+  const rect = sinkRect(target);
   preview?.remove();
   delete win.dataset.minimized;
   win.inert = false;

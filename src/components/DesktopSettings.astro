@@ -17,18 +17,20 @@ const wallpapers = [['coast', '海岸'], ['dusk', '夕暮れ'], ['graphite', '�
 
 <form id="desktop-settings" aria-label="サイトの表示設定">
   <aside class="settings-sidebar" id="settings-sections" aria-label="設定の項目">
+    <h2 class="settings-home-title" tabindex="-1">設定</h2>
     <label class="settings-search">
       <SFSymbol name="magnifyingglass" />
       <input type="search" id="settings-search" aria-label="設定を検索" placeholder="検索" autocomplete="off" />
     </label>
     <a class="settings-profile" data-open="about" href="#about">
-      <img src="/icon.jpg" width="36" height="36" alt="" />
+      <img src="/icon.jpg" width="36" height="36" loading="lazy" alt="" />
       <span><strong>yyyywaiwai</strong><small>Personal Lab</small></span>
+      <SFSymbol class="phone-chevron" name="chevron.right"/>
     </a>
     <nav aria-label="設定のカテゴリ">
       {sections.map(([page, label, symbol, keywords]) =>
         <button type="button" data-settings-page={page} data-keywords={keywords} aria-current={page === 'appearance' ? 'page' : undefined} aria-controls={`pane-${page}`}>
-          <span class={`category-icon category-${page}`}><SFSymbol name={symbol}/></span>{label}
+          <span class={`category-icon category-${page}`}><SFSymbol name={symbol}/></span>{label}<SFSymbol class="phone-chevron" name="chevron.right"/>
         </button>
       )}
     </nav>
@@ -37,7 +39,7 @@ const wallpapers = [['coast', '海岸'], ['dusk', '夕暮れ'], ['graphite', '�
 
   <div class="settings-main">
     <header class="settings-toolbar" data-drag>
-      <button type="button" id="settings-mobile-menu" aria-label="設定項目を表示" title="設定項目を表示" aria-expanded="false" aria-controls="settings-sections"><SFSymbol name="sidebar.left"/></button>
+      <button type="button" id="settings-mobile-menu" aria-label="設定項目を表示" title="設定項目を表示" aria-expanded="false" aria-controls="settings-sections"><SFSymbol name="sidebar.left"/><span class="phone-back" aria-hidden="true"><SFSymbol name="chevron.left"/>設定</span></button>
       <div class="history-control" aria-label="表示履歴">
         <button type="button" data-settings-back aria-label="前の設定項目に戻る" title="戻る" disabled><SFSymbol name="chevron.left"/></button>
         <button type="button" data-settings-forward aria-label="次の設定項目に進む" title="進む" disabled><SFSymbol name="chevron.right"/></button>
@@ -53,7 +55,7 @@ const wallpapers = [['coast', '海岸'], ['dusk', '夕暮れ'], ['graphite', '�
             <div class="choices modes" role="radiogroup" aria-labelledby="mode-label">
               {appearances.map(([value, label]) => <label>
                 <input type="radio" name="theme" value={value} checked={value === 'system'} />
-                <img class="mode-sample" src={`/desktop-icons/appearance-${value === 'system' ? 'auto' : value}.png`} width="67" height="44" alt=""/>
+                <img class="mode-sample" src={`/desktop-icons/appearance-${value === 'system' ? 'auto' : value}.png`} width="67" height="44" loading="lazy" alt=""/>
                 <span>{label}</span>
               </label>)}
             </div>
@@ -77,6 +79,7 @@ const wallpapers = [['coast', '海岸'], ['dusk', '夕暮れ'], ['graphite', '�
               {accents.map(([value, label, swatch]) => <label title={label}>
                 <input type="radio" name="accent" value={value} aria-label={label} checked={value === 'blue'} />
                 <span class="swatch" style={`--swatch:${swatch}`} aria-hidden="true"><SFSymbol name="checkmark"/></span>
+                <span class="swatch-name" aria-hidden="true">{label}</span>
               </label>)}
             </div>
           </div>
@@ -99,6 +102,7 @@ const wallpapers = [['coast', '海岸'], ['dusk', '夕暮れ'], ['graphite', '�
 
       <section id="pane-dock" data-settings-pane="dock" aria-label="デスクトップとDock" hidden>
         <h3>Dock</h3>
+        <p class="desktop-dock-note">サイズや拡大、ウインドウをしまう動作は、デスクトップ表示で反映されます。</p>
         <div class="settings-group">
           <div class="settings-row">
             <label for="settings-dock-size">サイズ</label>
@@ -134,6 +138,7 @@ const wallpapers = [['coast', '海岸'], ['dusk', '夕暮れ'], ['graphite', '�
 </form>
 
 <script>
+  import { phone } from '@/lib/phone';
   const settings = document.querySelector<HTMLFormElement>('#desktop-settings')!;
   const search = settings.querySelector<HTMLInputElement>('#settings-search')!;
   const pages = [...settings.querySelectorAll<HTMLButtonElement>('[data-settings-page]')];
@@ -145,19 +150,23 @@ const wallpapers = [['coast', '海岸'], ['dusk', '夕暮れ'], ['graphite', '�
   const trail = ['appearance'];
   let position = 0;
 
-  function showSidebar(open: boolean) {
+  function showSidebar(open: boolean, moveFocus = true) {
     settings.toggleAttribute('data-menu-open', open);
     sidebar.setAttribute('aria-expanded', String(open));
-    if (open) search.focus();
+    const selected = pages.find(b => b.dataset.settingsPage === trail[position])!;
+    for (const button of pages) {
+      if (button === selected && !(open && phone.matches)) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+    if (open && moveFocus) {
+      (phone.matches ? (selected.hidden ? settings.querySelector<HTMLElement>('.settings-home-title')! : selected) : search).focus();
+    }
   }
+  showSidebar(phone.matches, false);
+  phone.addEventListener('change', () => showSidebar(phone.matches, false));
   function showPage() {
     const page = trail[position];
-    for (const button of pages) {
-      if (button.dataset.settingsPage === page) {
-        button.setAttribute('aria-current', 'page');
-        title.textContent = button.textContent.trim();
-      } else button.removeAttribute('aria-current');
-    }
+    title.textContent = pages.find(button => button.dataset.settingsPage === page)!.textContent.trim();
     for (const pane of panes) pane.hidden = pane.dataset.settingsPane !== page;
     settings.querySelector('.settings-scroll')!.scrollTop = 0;
     showSidebar(false);
@@ -185,14 +194,21 @@ const wallpapers = [['coast', '海岸'], ['dusk', '夕暮れ'], ['graphite', '�
     if (document.activeElement === search) pages.find(button => !button.hidden)?.click();
   });
   settings.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !settings.hasAttribute('data-menu-open')) return;
-    e.preventDefault();
-    showSidebar(false);
-    sidebar.focus();
+    if (e.key !== 'Escape' || e.isComposing) return;
+    if (phone.matches) {
+      if (settings.hasAttribute('data-menu-open')) return;
+      e.preventDefault();
+      showSidebar(true);
+    } else if (settings.hasAttribute('data-menu-open')) {
+      e.preventDefault();
+      showSidebar(false);
+      sidebar.focus();
+    }
   });
 </script>
 
 <style>
+  .settings-home-title, .phone-back, :global(.settings-sidebar .phone-chevron), .swatch-name, .desktop-dock-note { display: none; }
   #desktop-settings { --surface: color-mix(in srgb, var(--panel) 73%, var(--inset)); --group: color-mix(in srgb, var(--ink) 3.6%, var(--surface)); display: grid; grid-template-columns: 206px minmax(0, 1fr); color: var(--ink); font-size: 13px; line-height: 1.4; min-height: 0; height: 100%; }
   :global(#settings > .window-content) { container-type: inline-size; overflow: hidden; }
   .settings-sidebar { min-width: 0; padding: 54px 10px 12px; background: color-mix(in srgb,var(--glass-paint) 70%,transparent); border-right: 1px solid var(--line); overflow-y: auto; }
@@ -305,6 +321,42 @@ const wallpapers = [['coast', '海岸'], ['dusk', '夕暮れ'], ['graphite', '�
     .mode-sample { width: 100%; }
     .swatches { justify-content: start; }
     .swatches label { padding: 4px; }
+  }
+
+  @media (pointer: coarse) and (max-width: 720px), (pointer: coarse) and (max-width: 1024px) and (max-height: 500px) {
+    #desktop-settings { display: block; }
+    .settings-main { height: 100%; }
+    .settings-sidebar, #desktop-settings[data-menu-open] .settings-main { display: none; }
+    #desktop-settings[data-menu-open] .settings-sidebar { position: static; display: block; height: 100%; padding: 20px max(16px,calc((100% - 560px)/2)); border: 0; background: var(--surface); overscroll-behavior: contain; }
+    .settings-home-title { display: block; font-size: 28px; font-weight: 700; margin: 0 0 12px; }
+    .settings-search { height: 44px; }
+    .settings-search input { height: 100%; font-size: 16px; }
+    .settings-profile { padding: 10px; gap: 12px; margin: 16px 0; background: var(--group); }
+    .settings-profile strong { font-size: 16px; }
+    .settings-sidebar nav { gap: 0; border: 1px solid var(--line); background: var(--group); border-radius: 12px; overflow: hidden; }
+    .settings-sidebar nav button { min-height: 48px; padding-inline: 12px; font-size: 15px; border-radius: 0; gap: 12px; }
+    .settings-sidebar nav button + button { border-top: 1px solid var(--line); }
+    .settings-sidebar nav button:focus-visible { outline-offset: -3px; }
+    .settings-sidebar :global(.phone-chevron) { display: block; margin-inline-start: auto; width: 12px; height: 16px; opacity: .7; }
+    .category-icon { width: 26px; height: 26px; }
+    .settings-toolbar { display: grid; grid-template-columns: 1fr auto 1fr; min-height: 52px; gap: 4px; padding: 4px max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left)); }
+    .settings-toolbar h2 { font-size: 16px; text-align: center; }
+    .history-control, #settings-mobile-menu > :global(.sf-symbol) { display: none; }
+    #settings-mobile-menu { justify-self: start; display: grid; width: auto; min-width: 68px; height: 44px; padding-inline: 8px; border-radius: 16px; }
+    .phone-back { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; }
+    .phone-back :global(.sf-symbol) { width: 12px; height: 16px; }
+    .settings-scroll { padding: 4px max(14px,calc((100% - 560px)/2)) 20px; }
+    .settings-row { font-size: 14px; }
+    .choices label { min-height: 44px; }
+    .range-control input, #settings-minimize-effect { min-height: 44px; }
+    .swatches { display: grid; grid-template-columns: repeat(auto-fit,minmax(70px,1fr)); gap: 4px; width: 100%; align-items: stretch; }
+    .color-row { flex-direction: column; align-items: stretch; }
+    .swatches label { align-content: start; padding: 6px 0 2px; gap: 4px; }
+    .swatch { width: 24px; height: 24px; }
+    .swatch-name { display: block; text-align: center; font-size: 11px; line-height: 1.25; }
+    .color-row #accent-label { align-self: start; }
+    .modes label, .landscapes label { font-size: 12px; }
+    .desktop-dock-note { display: block; color: var(--secondary); font-size: 13px; line-height: 1.6; margin: 0 2px 12px; }
   }
   @media (forced-colors: active) {
     .choices input:checked + :is(span,img) { outline-color: Highlight; }

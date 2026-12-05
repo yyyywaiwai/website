@@ -12,22 +12,22 @@ import '@/index.css';
 
 const description = 'iMonsをはじめ、iOSアプリやWebツールを趣味で作るyyyywaiwaiのポートフォリオ。';
 const apps = [
-  { id: 'projects', icon: 'finder', label: 'Finder' },
-  { id: 'about', icon: 'about', label: 'このサイトについて' },
-  { id: 'music', icon: 'music', label: 'ミュージック' },
-  { id: 'settings', icon: 'settings', label: 'システム設定' },
+  { id: 'projects', icon: 'finder', label: 'Finder', short: '作品' },
+  { id: 'about', icon: 'about', label: 'このサイトについて', short: '自己紹介' },
+  { id: 'music', icon: 'music', label: 'ミュージック', short: '音楽' },
+  { id: 'settings', icon: 'settings', label: 'システム設定', short: '設定' },
 ] as const;
 ---
 <!doctype html>
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <PreferencesBoot />
     <meta name="generator" content={Astro.generator} />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#cedfe8" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#24282c" />
-    <link rel="preload" as="image" href="/wallpaper-coast.webp" />
+    <link rel="preload" as="image" href="/wallpaper-coast.webp" media="(pointer: fine), (min-width: 1025px), (min-width: 721px) and (min-height: 501px)" />
     <link rel="icon" type="image/jpeg" href="/icon.jpg" />
     <link rel="canonical" href="https://yyyywaiwai.com/" />
     <title>yyyywaiwai | Personal Lab</title>
@@ -95,8 +95,8 @@ const apps = [
     <main id="desktop-space" class="desktop-space" aria-label="デスクトップ">
       <h1 class="sr-only">yyyywaiwaiのデスクトップ</h1>
       <nav class="desktop-files" aria-label="デスクトップの項目">
-        <a href="#about" data-open="about"><DesktopIcon name="drive" /><span>yyyywaiwai</span></a>
-        <a href="#projects" data-open="projects"><DesktopIcon name="folder" /><span>プロジェクト</span></a>
+        <a href="#about" data-open="about"><DesktopIcon name="drive" loading="lazy" /><span>yyyywaiwai</span></a>
+        <a href="#projects" data-open="projects"><DesktopIcon name="folder" loading="lazy" /><span>プロジェクト</span></a>
       </nav>
       <DesktopWindow id="projects" title="Finder"><Projects /></DesktopWindow>
       <DesktopWindow id="about" title="このサイトについて"><AboutMac /></DesktopWindow>
@@ -104,18 +104,20 @@ const apps = [
       <DesktopWindow id="music" title="ミュージック"><Music /></DesktopWindow>
     </main>
     <nav id="dock" class="dock" aria-label="Dock">
-      {apps.map(app => <a href={'#' + app.id} data-open={app.id} aria-label={app.label} data-running={app.id === 'projects' ? '' : undefined}><span class="dock-tip">{app.label}</span><DesktopIcon name={app.icon} /></a>)}
+      {apps.map(app => <a href={'#' + app.id} data-open={app.id} aria-label={app.label.includes(app.short) ? app.label : app.short + '（' + app.label + '）'} data-running={app.id === 'projects' ? '' : undefined}><span class="dock-tip">{app.label}</span><DesktopIcon name={app.icon} /><span class="dock-label" aria-hidden="true">{app.short}</span></a>)}
       <span class="dock-divider" aria-hidden="true"></span>
-      <a href="https://github.com/yyyywaiwai" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><span class="dock-tip">GitHub</span><DesktopIcon name="github" /></a>
+      <a href="https://github.com/yyyywaiwai" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><span class="dock-tip">GitHub</span><DesktopIcon name="github" /><span class="dock-label" aria-hidden="true">GitHub</span></a>
     </nav>
     <noscript>
       <style is:inline>
-        body { overflow: auto; height: auto; } .desktop-space { position: relative; inset: auto; padding: 16px; }
-        .mac-window, .mac-window[hidden], #projects { display: flex !important; position: relative; inset: auto; transform: none; width: 100%; height: auto; max-width: 1024px; margin: 0 auto 16px; overflow: visible; }
+        body { overflow: auto; height: auto; } #desktop-space { position: relative; inset: auto; padding: 16px; }
+        #desktop-space > [data-window].mac-window { display: flex !important; position: relative; inset: auto; transform: none; width: 100%; height: auto; max-height: none; max-width: 1024px; margin: 0 auto 16px; overflow: visible; }
         .mac-window .window-content { overflow: visible; }
-        #settings[hidden] { display: none !important; }
+        #desktop-space > #settings { display: none !important; }
         #project-browser .finder-layout, #project-browser { height: auto; }
-        .mac-window .traffic-lights, .desktop-files, .menu-bar, .dock, #settings { display: none; }
+        #project-browser .finder-layout { display: block; }
+        #dock, #project-browser :is(button, .finder-sidebar, .finder-navigation, .finder-footer),
+        .mac-window .traffic-lights, .desktop-files, .menu-bar { display: none !important; }
       </style>
     </noscript>
     <script>

@@ -1,3 +1,5 @@
+import { phone } from '@/lib/phone';
+
 const finder = document.querySelector<HTMLElement>('#project-browser')!;
 const el = <T extends HTMLElement = HTMLElement>(id: string) => finder.querySelector<T>('#' + id)!;
 const list = el('project-list'), files = el('finder-files'), preview = el('project-preview'), gallery = el('finder-gallery');
@@ -12,7 +14,7 @@ const folderIcon = el('finder-folder-icon'), rootIcon = folderIcon.firstElementC
 const filters = [...finder.querySelectorAll<HTMLButtonElement>('[data-filter]')];
 const viewButtons = [...menu.querySelectorAll<HTMLButtonElement>('[data-view]')];
 const views = viewButtons.map(button => button.dataset.view!);
-type Place = { filter: string; folder: string; project: string; file: string; query: string };
+type Place = { filter: string; folder: string; project: string; file: string; query: string; scroll?: number };
 type Tab = { id: number; locations: Place[]; cursor: number; view: string; expanded: Set<string>; searchOpen: boolean; previewOpen: boolean };
 const initial: Place = { filter: 'all', folder: '', project: folders[0].dataset.id!, file: '', query: '' };
 let tab: Tab = { id: 1, locations: [initial], cursor: 0, view: 'list', expanded: new Set(), searchOpen: false, previewOpen: true };
@@ -135,16 +137,20 @@ function render() {
   const count = s.folder ? children.length : matches.length;
   el('finder-count').textContent = count + (count && (s.file || (!s.folder && s.project)) ? '項目中の1項目を選択' : '項目');
   el('finder-empty').hidden = count !== 0;
-  back.disabled = tab.cursor === 0;
+  back.disabled = tab.cursor === 0 && !(phone.matches && s.folder);
   forward.disabled = tab.cursor === tab.locations.length - 1;
+  el('finder-phone-forward').hidden = forward.disabled;
   finder.dataset.canOpen = String(Boolean(s.file || (s.project && !s.folder)));
+  const galleryAction = el<HTMLButtonElement>('finder-gallery-open');
+  galleryAction.hidden = !phone.matches || view !== 'gallery' || !count || finder.dataset.canOpen !== 'true';
+  galleryAction.textContent = !s.file ? 'フォルダを開く' : readFile(s.project, s.file)?.querySelector('a') ? 'Webサイトを開く' : 'プレビューを開く';
   const info = projectInfo(s.project);
   const child = s.file ? readFile(s.project, s.file) : undefined;
   gallery.hidden = view !== 'gallery';
   gallery.replaceChildren();
   preview.replaceChildren();
   if (!info || !count) return;
-  if (!child) {
+  if (!child || (phone.matches && s.folder && view !== 'gallery')) {
     preview.append(info.cloneNode(true));
     if (!gallery.hidden) gallery.append(info.querySelector('img')!.cloneNode(), info.querySelector('h3')!.cloneNode(true));
   } else {
@@ -179,20 +185,23 @@ function select(project: string, file = '') {
   here().project = project; here().file = file;
   render();
 }
+const savePhoneScroll = () => { if (phone.matches) here().scroll = el('finder-workspace').scrollTop; };
+const restorePhoneScroll = () => { if (phone.matches) el('finder-workspace').scrollTop = here().scroll ?? 0; };
 function visit(filter: string, folder: string, project = folder || here().project) {
   const s = here();
   if (s.folder === folder && s.filter === filter && !s.query) return;
+  savePhoneScroll();
   tab.locations.splice(++tab.cursor, Infinity, { filter, folder, project, file: '', query: '' });
   search.value = '';
-  render();
-  focusFile();
+  render(); restorePhoneScroll(); focusFile();
 }
 function travel(step: number) {
   if (!tab.locations[tab.cursor + step]) return;
+  savePhoneScroll();
   tab.cursor += step;
   search.value = here().query;
   tab.searchOpen = Boolean(here().query);
-  render(); focusFile();
+  render(); restorePhoneScroll(); focusFile();
 }
 function parentFolder() {
   const s = here();
@@ -219,7 +228,7 @@ function quickLook() {
   art.replaceChildren(...(art.hidden ? [] : [info.querySelector('img')!.cloneNode()]));
   readme.querySelector('p')!.textContent = child?.querySelector('a')?.href
     ?? (isImage ? byName.get(project)!.dataset.dimensions! : info.querySelector('.info-description')!.textContent);
-  readme.showModal();
+  if (!readme.open) readme.showModal();
 }
 function setView(value: string) {
   if (!views.includes(value)) return;
@@ -250,6 +259,10 @@ function locate(target: Element) {
   return pick ? { project: pick.dataset.id!, file: '' } : null;
 }
 function pickKey(target: Element) { const item = locate(target); if (item) select(item.project, item.file); }
+function inspectTouch(item: { project: string; file: string }) {
+  held = true; select(item.project, item.file);
+  if (phone.matches) quickLook();
+}
 
 // A tap opens a file; holding a row lets touch users inspect it without leaving the folder.
 let holdTimer = 0, held = false;
@@ -257,11 +270,12 @@ finder.addEventListener('pointerdown', e => {
   clearTimeout(holdTimer); held = false;
   if (e.pointerType !== 'touch' || !(e.target instanceof Element)) return;
   const item = locate(e.target);
-  if (item) holdTimer = window.setTimeout(() => { held = true; select(item.project, item.file); }, 480);
+  if (item) holdTimer = window.setTimeout(() => inspectTouch(item), 480);
 });
 for (const type of ['pointerup', 'pointercancel', 'pointermove']) finder.addEventListener(type, () => clearTimeout(holdTimer));
 finder.addEventListener('contextmenu', e => {
-  if (window.matchMedia('(pointer: coarse)').matches && e.target instanceof Element && locate(e.target)) { e.preventDefault(); held = true; pickKey(e.target); }
+  const item = e.target instanceof Element ? locate(e.target) : null;
+  if (window.matchMedia('(pointer: coarse)').matches && item) { e.preventDefault(); clearTimeout(holdTimer); inspectTouch(item); }
 });
 finder.addEventListener('click', event => {
   const t = event.target;
@@ -278,20 +292,25 @@ finder.addEventListener('click', event => {
   if (t.closest('a') && (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)) return;
   event.preventDefault();
   select(item.project, item.file);
-  if (event.detail === 0 || window.matchMedia('(pointer: coarse)').matches) openSelected();
+  if (event.detail === 0 || (window.matchMedia('(pointer: coarse)').matches && !(phone.matches && tab.view === 'gallery'))) openSelected();
 });
 finder.addEventListener('dblclick', event => {
   if (!(event.target instanceof Element) || window.matchMedia('(pointer: coarse)').matches || !locate(event.target)) return;
   event.preventDefault();
   openSelected();
 });
-back.addEventListener('click', () => travel(-1));
+back.addEventListener('click', () => tab.cursor === 0 && phone.matches ? parentFolder() : travel(-1));
 forward.addEventListener('click', () => travel(1));
+el('finder-phone-forward').addEventListener('click', () => { closeMenu(); travel(1); });
 el('finder-path-folder').addEventListener('click', parentFolder);
 for (const btn of filters) btn.addEventListener('click', () => {
   visit(btn.dataset.filter!, '');
   closeSidebar();
 });
+el('finder-dismiss-sidebar').addEventListener('click', () => { closeSidebar(); sidebarToggle.focus(); });
+el('finder-gallery-open').addEventListener('click', openSelected);
+el('finder-phone-new-tab').addEventListener('click', () => { closeMenu(); el('finder-new-tab').click(); });
+phone.addEventListener('change', () => { closeSidebar(); render(); });
 sidebarToggle.addEventListener('click', () => {
   const open = finder.classList.toggle('sidebar-open');
   sidebarToggle.setAttribute('aria-expanded', String(open));
@@ -307,7 +326,8 @@ menu.addEventListener('keydown', e => {
   const delta = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
   if (delta) {
     e.preventDefault(); e.stopPropagation();
-    viewButtons[(viewButtons.indexOf(document.activeElement as HTMLButtonElement) + delta + views.length) % views.length].focus();
+    const actions = [...menu.querySelectorAll('button')].filter(btn => btn.getClientRects().length);
+    actions[(actions.indexOf(document.activeElement as HTMLButtonElement) + delta + actions.length) % actions.length].focus();
   }
 });
 document.addEventListener('pointerdown', e => { if (e.target instanceof Element && !e.target.closest('.finder-view-control')) closeMenu(); });
@@ -418,6 +438,7 @@ document.addEventListener('keydown', e => {
   pickKey(next); next.focus();
 }, true);
 el('finder-new-tab').addEventListener('click', () => {
+  savePhoneScroll();
   tab = { id: nextId++, locations: [{ ...here() }], cursor: 0, view: tab.view, expanded: new Set(tab.expanded), searchOpen: tab.searchOpen, previewOpen: tab.previewOpen };
   tabs.push(tab); render(); tabList.querySelector<HTMLElement>('[aria-selected="true"]')!.focus();
 });
@@ -426,19 +447,22 @@ tabList.addEventListener('click', e => {
   const id = Number(e.target.closest<HTMLElement>('[data-tab-id]')?.dataset.tabId);
   const i = tabs.findIndex(t => t.id === id);
   if (i < 0) return;
+  savePhoneScroll();
   if (e.target.closest('[data-close-tab]')) {
     if (tabs.length === 1) return;
     const [closed] = tabs.splice(i, 1);
     if (closed === tab) tab = tabs[Math.min(i, tabs.length - 1)];
   } else tab = tabs[i];
-  render(); tabList.querySelector<HTMLElement>('[aria-selected="true"]')!.focus();
+  render(); restorePhoneScroll();
+  if (tabList.getClientRects().length) tabList.querySelector<HTMLElement>('[aria-selected="true"]')!.focus();
+  else focusFile();
 });
 tabList.addEventListener('keydown', e => {
   if (!(e.target instanceof Element) || !e.target.closest('[role="tab"]')) return;
   const i = tabs.indexOf(tab);
   const next = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
   if (next === undefined) return;
-  e.preventDefault(); tab = tabs[next]; render(); tabList.querySelector<HTMLElement>('[aria-selected="true"]')!.focus();
+  e.preventDefault(); savePhoneScroll(); tab = tabs[next]; render(); restorePhoneScroll(); tabList.querySelector<HTMLElement>('[aria-selected="true"]')!.focus();
 });
 finder.classList.add('finder-ready');
 render();

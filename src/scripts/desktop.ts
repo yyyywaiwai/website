@@ -1,10 +1,12 @@
 import { closeDockWindow, dockItem, minimizeToDock, restoreFromDock } from './dock';
+import { phone } from '../lib/phone';
 
 const space = document.querySelector<HTMLElement>('#desktop-space')!;
 const windows = [...space.querySelectorAll<HTMLElement>('[data-window]')];
 const menus = [...document.querySelectorAll<HTMLDetailsElement>('.menu')];
 const activeApp = document.querySelector<HTMLElement>('#active-app')!;
-const canFrame = matchMedia('(min-width: 721px), (any-pointer: fine)');
+const frameInput = matchMedia('(min-width: 721px), (any-pointer: fine)');
+const canFrame = () => frameInput.matches && !phone.matches;
 let layer = 1;
 
 const front = () => windows.find(win => win.hasAttribute('data-front') && !win.hidden);
@@ -51,7 +53,7 @@ function action(name: string, win = front()) {
       const zoomed = win.classList.toggle('is-zoomed');
       win.querySelector('[data-win-action="zoom"]')?.setAttribute('aria-pressed', String(zoomed));
     } else if (name === 'grow' || name === 'shrink') {
-      if (!canFrame.matches || win.classList.contains('is-zoomed')) return;
+      if (!canFrame() || win.classList.contains('is-zoomed')) return;
       const bounds = space.getBoundingClientRect(), r = win.getBoundingClientRect(), step = name === 'grow' ? 1 : -1;
       const w = clamp(r.width + step * 80, Math.min(minWidth(win), r.width), bounds.width);
       const h = clamp(r.height + step * 48, Math.min(240, r.height), bounds.height);
@@ -85,7 +87,7 @@ for (const menu of menus) {
     closeMenus(menu); syncFinderMenu(menu);
     const win = front();
     for (const button of menu.querySelectorAll<HTMLButtonElement>('[data-menu-action="grow"], [data-menu-action="shrink"]')) {
-      button.disabled = !win || win.classList.contains('is-zoomed') || !canFrame.matches;
+      button.disabled = !win || win.classList.contains('is-zoomed') || !canFrame();
     }
   });
   menu.addEventListener('pointerenter', e => {
@@ -150,7 +152,7 @@ type Drag = { win: HTMLElement; edge: string; id: number; x: number; y: number; 
 let drag: Drag | undefined;
 space.dataset.interactive = '';
 space.addEventListener('pointerdown', e => {
-  if (!e.isPrimary || e.button !== 0 || !canFrame.matches || !(e.target instanceof Element) || e.target.closest('button,a,input,select,summary')) return;
+  if (!e.isPrimary || e.button !== 0 || !canFrame() || !(e.target instanceof Element) || e.target.closest('button,a,input,select,summary')) return;
   const handle = e.target.closest<HTMLElement>('[data-drag],[data-resize]');
   const win = handle?.closest<HTMLElement>('[data-window]');
   if (!win || !handle || win.classList.contains('is-zoomed')) return;
@@ -175,7 +177,11 @@ space.addEventListener('pointermove', e => {
 });
 space.addEventListener('lostpointercapture', e => { if (drag?.id === e.pointerId) drag = undefined; });
 space.addEventListener('dblclick', e => {
-  if (e.target instanceof Element && e.target.closest('[data-drag]') && !e.target.closest('button,a,input')) action('zoom', e.target.closest<HTMLElement>('[data-window]') ?? front());
+  if (canFrame() && e.target instanceof Element && e.target.closest('[data-drag]') && !e.target.closest('button,a,input')) action('zoom', e.target.closest<HTMLElement>('[data-window]') ?? front());
+});
+phone.addEventListener('change', () => {
+  if (phone.matches && !front()) openWindow('projects', false);
+  closeMenus();
 });
 const clock = document.querySelector<HTMLTimeElement>('#menu-clock')!;
 const dayFormat = new Intl.DateTimeFormat('ja-JP', { month: 'numeric', day: 'numeric', weekday: 'short' });
