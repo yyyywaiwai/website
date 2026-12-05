@@ -13,7 +13,7 @@ const attributes = (tag) => Object.fromEntries(
 );
 const tags = (name) => [...html.matchAll(new RegExp(`<${name}\\b(?:"[^"]*"|'[^']*'|[^'">])*>`, 'g'))].map((match) => attributes(match[0]));
 
-test('Static page preserves metadata, five projects, and accessible links', () => {
+test('Static page preserves metadata, project cards, and accessible links', () => {
   assert.match(html, /<html lang="ja">/);
   assert.match(html, /<title>yyyywaiwai \| Personal Lab<\/title>/);
   assert.equal([...html.matchAll(/<h1\b/g)].length, 1);
@@ -30,15 +30,17 @@ test('Static page preserves metadata, five projects, and accessible links', () =
   const projects = [
     ['iMons', 'https://imons.yyyywaiwai.com/'],
     ['MioWidget', 'https://apps.apple.com/jp/app/miowidget/id6758489056'],
-    ['AMbot', 'https://discord.com/oauth2/authorize?client_id=1409248906386215002'],
-    ['Lyric Shooter', 'https://lyric-shooter.yyyywaiwai.com'],
-    ['amdl-web', 'https://amdl.yyyywaiwai.com'],
+    ['Airlift Browser', 'https://github.com/yyyywaiwai/airliftbrowser'],
+    ['DeviceHubEnabler', 'https://github.com/yyyywaiwai/DeviceHubEnabler'],
+    ['AirQuickApp', 'https://apps.apple.com/us/app/airquickapp/id6831516280'],
+    ['AirQuickTweak', 'https://airquick.yyyywaiwai.com/support/#tweak'],
   ];
   const articles = [...html.matchAll(/<article\b[\s\S]*?<\/article>/g)].map((match) => match[0]);
   assert.equal(articles.length, projects.length);
   for (const [index, [title, url]] of projects.entries()) {
     assert.ok(articles[index].includes(`>${title}<`), `Project title: ${title}`);
     assert.ok(articles[index].includes(`href="${url}"`), `Project link: ${title}`);
+    if (title === 'AirQuickApp') assert.ok(articles[index].includes('href="https://airquick.yyyywaiwai.com/support/#app"'), 'AirQuickApp guide link');
     assert.ok(articles[index].includes('data-slot="card"'), 'Uses shadcn Card');
     assert.ok(articles[index].includes('data-slot="badge"'), 'Uses shadcn Badge');
   }
@@ -51,7 +53,7 @@ test('Static page preserves metadata, five projects, and accessible links', () =
       assert.ok(rel.includes('noopener') && rel.includes('noreferrer'), `External link rel: ${link.href}`);
     }
   }
-  for (const repository of ['IIJWidget', 'lyric-shooter-game']) {
+  for (const repository of ['IIJWidget', 'AirQuickApp', 'AirQuickTweak']) {
     assert.ok(tags('a').some((link) => link.href === `https://github.com/yyyywaiwai/${repository}`), `Source link: ${repository}`);
   }
   assert.doesNotMatch(html, /<astro-island\b|id="root"|Mui[A-Z]|data-emotion=|hydrateRoot|createRoot\(/);

@@ -12,12 +12,13 @@ interface Props {
   image: ImageMetadata;
   siteUrl: string;
   sourceUrl?: string;
+  guideUrl?: string;
   siteLabel?: string;
   tags: string[];
   featured?: boolean;
   index: number;
 }
-const { title, description, image, siteUrl, sourceUrl, siteLabel = 'サイトを見る', tags, featured = false, index } = Astro.props;
+const { title, description, image, siteUrl, sourceUrl, guideUrl, siteLabel = 'サイトを見る', tags, featured = false, index } = Astro.props;
 ---
 
 <article class:list={['project', { featured }]} aria-labelledby={`project-${index}`}>
@@ -31,6 +32,7 @@ const { title, description, image, siteUrl, sourceUrl, siteLabel = 'サイトを
       <p class="project-description">{description}</p>
       <div class="project-links">
         <a class={buttonVariants({ variant: featured ? 'default' : 'outline', size: 'sm' })} href={siteUrl} target="_blank" rel="noopener noreferrer" aria-label={`${title}：${siteLabel}（新しいタブ）`}>{siteLabel}<ArrowTopRightIcon aria-hidden="true" /></a>
+        {guideUrl && <a class={buttonVariants({ variant: 'ghost', size: 'sm' })} href={guideUrl} target="_blank" rel="noopener noreferrer" aria-label={`${title}：使い方を見る（新しいタブ）`}>使い方を見る<ArrowTopRightIcon aria-hidden="true" /></a>}
         {sourceUrl && <a class={buttonVariants({ variant: 'ghost', size: 'sm' })} href={sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`${title}のソースコードを新しいタブで開く`}>ソースコード<ArrowTopRightIcon aria-hidden="true" /></a>}
       </div>
     </div>
