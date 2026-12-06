@@ -40,3 +40,7 @@ npm run preview
 - 海岸の壁紙は、このサイト用に生成したオリジナル画像です。
 - Dockのアプリ、フォルダやディスク、Mac本体などの画像はmacOS同梱の素材です。SF SymbolsはAppKit経由で取得し、テンプレート画像として色を付けています。再取得用のスクリプトは `scripts/` にあります。通常のビルドでMacから抽出する処理は走りません。
 - Appleのシステム画像・シンボルと商標はAppleに帰属します。一般のWeb向け素材として再配布できるライセンスではありません。参照：[Xcode and Apple SDKs Agreement §2.10](https://www.apple.com/legal/sla/docs/xcode.pdf#page=6)、[Appleの商標・著作権ガイドライン](https://www.apple.com/legal/intellectual-property/guidelinesfor3rdparties.html)。
+
+## ライセンス
+
+このサイトのオリジナルのソースコードとドキュメントは [MIT License](LICENSE) で公開しています。Appleのシステム画像・シンボル・商標、およびその他の第三者の素材と依存パッケージには、各権利者の条件が適用されます。
